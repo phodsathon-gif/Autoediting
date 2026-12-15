@@ -1,0 +1,35 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><title>avatar setup</title>
+<style>body{margin:0;background:#fff;font:22px sans-serif}canvas{display:block}</style>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script src="avatar-rt.js"></script><script src="find-mouth.js"></script>
+<script>
+// ตั้งค่ารูปใหม่: หาตา/ปาก/ข้อต่อเอง (AvatarRT.guess + findMouth) · ทำภาพตรวจหน้าให้ Claude ดูด้วยตา (จุดเขียว = ตา, แดง = มุมปาก)
+async function img(url) { const im = new Image(); im.src = url; await im.decode(); return im; }
+function pixels(im) { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); }
+window.guessOne = async (url) => {
+  const im = await img(url), d = pixels(im), W = d.width, H = d.height; let clear = 0;
+  for (let i = 3; i < d.data.length; i += 4 * 97) if (d.data[i] < 10) clear++;
+  if (clear < 20) return { error: 'no-alpha' };
+  const r = AvatarRT.guess({ data: d.data, width: W, height: H });
+  const fm = findMouth(d.data, W, H, r.joints.eyeL, r.joints.eyeR);
+  if (fm) { r.joints.mouthL = fm.mouthL; r.joints.mouthR = fm.mouthR; }
+  return { joints: r.joints, mouth: r.mouth, half: r.half, mouthFound: !!fm, w: W, h: H };
+};
+// items = [{url, name, joints}] → ภาพรวม ช่องละ 360×400
+window.sheet = async (items) => {
+  const cw = 360, ch = 430, cols = Math.min(4, items.length), rows = Math.ceil(items.length / cols), c = document.getElementById('sheet');
+  c.width = cols * cw; c.height = rows * ch; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], im = await img(it.url), W = im.naturalWidth, H = im.naturalHeight, J = it.joints;
+    const ex = [J.eyeL[0] * W, J.eyeR[0] * W], ey = [J.eyeL[1] * H, J.eyeR[1] * H], d = Math.max(40, Math.hypot(ex[1] - ex[0], ey[1] - ey[0]));
+    const cx = (ex[0] + ex[1]) / 2, cy = (ey[0] + ey[1]) / 2 + d * 0.35, half = d * 1.25, k = (cw - 20) / (2 * half);
+    const x0 = (i % cols) * cw + 10, y0 = Math.floor(i / cols) * ch + 10;
+    g.save(); g.beginPath(); g.rect(x0, y0, cw - 20, cw - 20); g.clip(); g.fillStyle = '#e9eaf7'; g.fillRect(x0, y0, cw - 20, cw - 20);
+    g.drawImage(im, cx - half, cy - half, 2 * half, 2 * half, x0, y0, cw - 20, cw - 20);
+    const dot = (p, col) => { g.beginPath(); g.arc(x0 + (p[0] * W - cx + half) * k, y0 + (p[1] * H - cy + half) * k, 6, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); };
+    dot(J.eyeL, '#1a7f37'); dot(J.eyeR, '#1a7f37'); dot(J.mouthL, '#e5484d'); dot(J.mouthR, '#e5484d'); g.restore();
+    g.fillStyle = '#2c317d'; g.font = '600 22px sans-serif'; g.fillText(it.name.slice(0, 26), x0, y0 + cw + 12);
+  }
+  return true;
+};
+</script></html>

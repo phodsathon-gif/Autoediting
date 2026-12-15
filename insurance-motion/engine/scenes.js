@@ -1,0 +1,172 @@
+// ชนิดฉาก · ทุกฉาก (g, S, K) → tick(t) โดย t = วินาทีในฉาก
+// K.at[k] = เวลาที่เริ่มพูดวลีที่ k · K.T(k) = เวลาเริ่มวลีที่ k (ไม่มี = แบ่งเท่า ๆ กัน) · K.sfx(เหตุการณ์ใน CUE ของ sound.js, เวลา)
+const need = (S, keys) => keys.forEach((k) => { if (S[k] == null || S[k] === '') problem(`${NOW}: ฉากชนิด "${S.scene}" ต้องมี "${k}"`); });
+const arr = (v, name, min, max, keys) => { if (!Array.isArray(v) || v.length < min || v.length > max) { problem(`${NOW}: "${name}" ต้องเป็นรายการ ${min}–${max} อัน`); return []; }
+  v.forEach((x, i) => { if (keys) { if (!x || typeof x !== 'object') problem(`${NOW}: "${name}" อันที่ ${i + 1} ต้องเป็น { ${keys.map((k) => `"${k}": ...`).join(', ')} }`); else keys.forEach((k) => { if (!isText(x[k])) problem(`${NOW}: "${name}" อันที่ ${i + 1} ต้องมี "${k}" เป็นข้อความ`); }); } else if (!isText(x)) problem(`${NOW}: "${name}" อันที่ ${i + 1} ต้องเป็นข้อความ`); });
+  return v; };
+const isText = (x) => (typeof x === 'string' && x.trim() !== '') || Number.isFinite(x);
+// at / ...At ทุกช่อง = เลขวลี เริ่มที่ 0 และต้องมีวลีนั้นจริง
+const checkAt = (o, n) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^at$|At$/.test(k) && v != null) { if (!Number.isInteger(v) || v < 0 || v >= n) problem(`${NOW}: "${k}" ต้องเป็นเลขวลี 0 ถึง ${n - 1} (ฉากนี้มี ${n} วลี)`); } else checkAt(v, n); } };
+// จังหวะของรายการ n ชิ้น: ระบุ at เองได้ ไม่งั้นชิ้นสุดท้ายตรงกับวลีสุดท้ายย้อนขึ้นมา
+const beats = (n, K, list) => Array.from({ length: n }, (_, i) => (list?.[i]?.at != null ? K.T(list[i].at) : K.at.length >= n ? K.at[K.at.length - n + i] : 0.35 + (i * Math.max(1, K.dur - 1.3)) / n));
+
+const SCENES = {
+  // ภาพใหญ่ชิ้นเดียว + ป้าย + เครื่องหมาย
+  show(g, S, K) {
+    need(S, ['art']); const side = S.art2, drive = ['car', 'car2', 'motorcycle', 'ambulance'].includes(S.art);
+    const a = artAt(g, S.art, side ? 320 : CX, GROUND, { h: S.h ?? 560, maxW: side ? 400 : 720 }), b = side && artAt(g, side, 770, GROUND, { h: S.h2 ?? 480, maxW: 360 });
+    const tb = K.T(S.art2At ?? 1); if (b) K.sfx('pop', tb);
+    const tl = K.T(S.labelAt ?? 1), l = S.label && pill(g, CX, GROUND - Math.max(a.h, b?.h ?? 0) - 78, S.label, { size: 50, maxW: 760 }); if (l) K.sfx('pop', tl);
+    const tm = K.T(S.markAt ?? K.at.length - 1), m = S.mark && mark(g, S.mark); if (m) K.sfx(S.mark, tm);
+    const mx = clamp(a.x + a.w / 2 - 12, 200, 900), my = GROUND - a.h * .86;
+    return (t) => {
+      if (drive) { const x = lerp(-420, a.x, eo(prog(t, .1, 1.1))); put(a.g, x, GROUND); a.tick(t, x); } else { a.pop(t, .15, .6); a.tick(t, 0); }
+      if (b) { b.pop(t, tb); b.tick(t); }
+      l && l.pop(t, tl); m && put(m, mx, my, back(prog(t, tm, .45)) * (1.15 + .04 * Math.sin(t * 5)), 0, prog(t, tm, .1));
+    };
+  },
+  // รถวิ่งมาชน: hit = car2 | tree | pole | motorcycle
+  crash(g, S, K) {
+    const hit = S.hit ?? 'car2', moving = hit === 'car2' || hit === 'motorcycle', shake = G(g);
+    const th = K.T(S.at ?? 1) + .1, d1 = Math.min(th, 1.3);
+    const a = artAt(shake, 'car', 0, GROUND, { h: 250, maxW: 480 }), z = artAt(shake, 'carcrash', 0, GROUND, { h: 320, maxW: 480 });
+    const o = artAt(shake, hit, 0, GROUND, { h: moving ? 250 : 500, maxW: 470, flip: moving });
+    const xa = moving ? 295 : 330, xo = moving ? (hit === 'motorcycle' ? 735 : 785) : 640;
+    const boom = G(g); const star = (r, c) => { let d = ''; for (let i = 0; i < 20; i++) { const R = r * (i % 2 ? .52 : 1), A = (i / 20) * 6.283; d += `${i ? 'L' : 'M'}${n2(R * Math.cos(A))} ${n2(R * Math.sin(A))}`; } return path(boom, d + 'Z', c); };
+    star(170, C.bad); star(118, C.warn); star(64, '#ffffff');
+    const bits = Array.from({ length: 12 }, (_, i) => { const e = rect(g, -10, -7, 20 + (i % 3) * 8, 14, [C.primary, C.warn, '#9aa6b5'][i % 3], 3); return { e, vx: (i - 5.5) * 62, vy: -330 - ((i * 71) % 240), r: i * 70 }; });
+    const cx = moving ? 540 : 590, cy = GROUND - 130;
+    const l = S.label && pill(g, CX, GROUND - 560, S.label, { size: 50, maxW: 760, fill: C.bad, ink: C.surface }), tl = K.T(S.labelAt ?? 2);
+    K.sfx('crash', th); if (l) K.sfx('pop', tl);
+    return (t) => {
+      const u = prog(t, th - d1, d1), after = t - th, rec = eo(prog(t, th, .5));
+      const x = lerp(-320, xa, u * u * .35 + u * .65) - rec * 26; put(a.g, x, GROUND, 1, 0, after < 0 ? 1 : 0); put(z.g, x, GROUND, 1, 0, after < 0 ? 0 : 1); a.tick(t, x); z.tick(Math.max(0, after));
+      const ox = moving ? lerp(1400, xo, u * u * .35 + u * .65) + rec * 26 : xo; put(o.g, ox, GROUND, 1, moving ? 0 : 7 * rec); o.tick(t, -ox);
+      const k = after < 0 ? 0 : Math.exp(-after * 6); shake.setAttribute('transform', `translate(${n2(Math.sin(t * 70) * 16 * k)} ${n2(Math.cos(t * 83) * 9 * k)})`);
+      put(boom, cx, cy, after < 0 ? 0 : back(prog(after, 0, .25)) * 1.1, after * 20, after < 0 ? 0 : 1 - prog(after, .35, .35));
+      for (const b of bits) { const q = Math.max(0, after), y = Math.min(cy + b.vy * q + 620 * q * q, GROUND - 8), land = (-b.vy + Math.sqrt(b.vy * b.vy + 4 * 620 * 122)) / 1240, qq = Math.min(q, land); put(b.e, cx + b.vx * qq, y, 1, b.r + qq * 400, after < 0 ? 0 : 1); }
+      l && l.pop(t, tl);
+    };
+  },
+  // เทียบซ้าย-ขวา
+  compare(g, S, K) {
+    const sides = [S.left, S.right].map((x, i) => { if (!x?.label || !x?.art) problem(`${NOW}: "${i ? 'right' : 'left'}" ต้องมี art และ label`); return x ?? {}; });
+    const P = sides.map((x, i) => {
+      const t0 = x.at != null ? K.T(x.at) : i ? K.T(Math.max(1, Math.ceil(K.at.length / 2))) : .15, c = G(g), cx = i ? 800 : 280, tone = x.mark ? toneOf(x.mark) : C.primary;
+      rect(c, -235, -340, 470, 680, C.surface, 40); rect(c, -235, 206, 470, 134, x.mark ? softOf(x.mark) : C.soft, 40); rect(c, -235, 206, 470, 60, x.mark ? softOf(x.mark) : C.soft);
+      const t = textBox(c, 0, 274, x.label, { size: 50, maxW: 420, fill: C.text }); if (x.note) textBox(c, 0, -282, x.note, { size: 40, maxW: 410, fill: C.muted, w: 600 });
+      backing(c, 0, x.note ? -236 : -316, 422, x.note ? 420 : 500); const a = artAt(c, x.art ?? 'policy', 0, 176, { h: 400, maxW: 370 }); const m = x.mark && mark(c, x.mark); const tm = t0 + .55;
+      K.sfx('pop', t0); if (m) K.sfx(x.mark, tm);
+      return (q) => { const k = eo(prog(q, t0, .6)); put(c, cx + (i ? 1 : -1) * 620 * (1 - k), MID + Math.sin(q * 1.4 + i) * 5, 1); a.tick(q); m && put(m, 176, 160, back(prog(q, tm, .4)) * 1.15, 0, prog(q, tm, .1)); };
+    });
+    return (t) => P.forEach((f) => f(t));
+  },
+  // ค่าใช้จ่ายก้อนเดียว แบ่งเป็น "คุณจ่าย" กับ "ประกันจ่าย" · ใส่ตัวเลขจริงหรือไม่ใส่ก็ได้
+  split(g, S, K) {
+    const you = S.you ?? {}, ins = S.insurer ?? {}; const real = Number(you.value) > 0 && Number(ins.value) > 0;
+    if (!real && (you.value != null || ins.value != null)) problem(`${NOW}: "split" ถ้าใส่ตัวเลข ต้องใส่ value ทั้ง you และ insurer`);
+    const share = clamp(real ? you.value / (+you.value + +ins.value) : .24, .06, .94), bw = 800, gap = 34, x0 = CX - bw / 2, y0 = 650, h = 130;
+    const t1 = K.T(S.at ?? 1), tot = G(g); const tl = textBox(g, CX, y0 - 60, S.total?.label ?? 'ค่าเสียหายทั้งหมด', { size: 46, maxW: 780 });
+    const A = rect(tot, 0, y0, 10, h, C.bad, 24), B = rect(tot, 0, y0, 10, h, C.primary, 24), full = rect(tot, x0, y0, bw, h, C.muted, 24);
+    const pa = artAt(g, 'worried', 265, GROUND, { h: 370 }), pb = artAt(g, 'shield', 790, GROUND, { h: 330 });
+    const wa = line(g, '', C.bad, 10), wb = line(g, '', C.primary, 10);
+    const la = pill(g, 265, 866, (you.label ?? 'คุณจ่ายเอง') + (real ? ` ${fmt(you.value)}` : ''), { size: 44, maxW: 440, fill: C.bad, ink: C.surface }), lb = pill(g, 775, 866, (ins.label ?? 'ประกันจ่าย') + (real ? ` ${fmt(ins.value)}` : ''), { size: 44, maxW: 440, fill: C.primary, ink: C.onPrimary });
+    const dots = [0, 1, 2, 3, 4, 5].map((i) => circ(g, 0, 0, 11, i < 3 ? C.bad : C.primary)); K.sfx('coin', t1 + .35);
+    return (t) => {
+      const k = eio(prog(t, t1, .55)), gw = eo(prog(t, .15, .6)); show(tl, prog(t, .1, .3)); show(tot, 1);
+      full.setAttribute('width', n2(bw * gw)); show(full, 1 - prog(t, t1, .2));
+      const wA = (bw - gap * k) * share; A.setAttribute('x', x0); A.setAttribute('width', n2(wA)); B.setAttribute('x', n2(x0 + wA + gap * k)); B.setAttribute('width', n2(bw - gap * k - wA)); const on = t >= t1 ? 1 : 0; show(A, on); show(B, on);
+      const ca = x0 + wA / 2, cb = x0 + wA + gap + (bw - gap - wA) / 2, kk = prog(t, t1 + .3, .35);
+      const da = [ca, y0 + h, 265, 828], db = [cb, y0 + h, 775, 828]; [[wa, da], [wb, db]].forEach(([e, d]) => { e.setAttribute('d', kk > 0 ? `M${n2(d[0])} ${d[1]} L${n2(lerp(d[0], d[2], kk))} ${n2(lerp(d[1], d[3], kk))}` : ''); show(e, kk ? .35 : 0); });
+      dots.forEach((e, i) => { const d = i < 3 ? da : db, u = (t * .8 + i / 3) % 1; e.setAttribute('cx', n2(lerp(d[0], d[2], u))); e.setAttribute('cy', n2(lerp(d[1], d[3], u))); show(e, kk < 1 ? 0 : Math.sin(u * 3.14)); });
+      la.pop(t, t1 + .4); lb.pop(t, t1 + .6); pa.pop(t, t1 + .45); pb.pop(t, t1 + .65); pa.tick(t);
+    };
+  },
+  // ตัวเลขใหญ่ นับขึ้น
+  number(g, S, K) {
+    need(S, ['value']); const v = Number(String(S.value).replace(/,/g, '')); if (!Number.isFinite(v)) problem(`${NOW}: "value" ต้องเป็นตัวเลข`);
+    const dec = (String(S.value).split('.')[1] ?? '').length, t0 = K.T(S.at ?? Math.max(0, K.at.length - 1)), tone = S.tone ? toneOf(S.tone) : C.primary;
+    const a = S.art && artAt(g, S.art, CX, GROUND, { h: 350, maxW: 620 }); const card = G(g); rect(card, -430, -165, 860, 330, C.surface, 48); const yy = a ? 760 : MID;
+    const pre = S.prefix ? textBox(card, 0, -108, S.prefix, { size: 46, maxW: 760, fill: C.muted, w: 600, lines: 1 }) : null;
+    let size = 190; const uw = S.unit ? tw(S.unit, 72) + 26 : 0; while (size > 80 && tw(fmt(v, dec), size, 800) + uw > 780) size -= 4;
+    if (tw(fmt(v, dec), size, 800) + uw > 800) problem(`${NOW}: ตัวเลขกับหน่วยยาวเกินการ์ด ให้ใช้หน่วยสั้นลง เช่น 1.5 "ล้านบาท"`);
+    const w = tw(fmt(v, dec), size, 800), nt = el('text', { x: n2(-(w + uw) / 2), y: (pre ? 24 : 0) + size * .36, 'font-size': size, 'font-weight': 800, fill: tone }, card); if (S.unit) el('text', { x: n2(-(w + uw) / 2 + w + 26), y: (pre ? 24 : 0) + size * .36, 'font-size': 72, 'font-weight': 700, fill: C.text }, card).textContent = S.unit;
+    K.sfx('count', t0);
+    return (t) => { const k = eo(prog(t, t0, .85)), bump = Math.sin(prog(t, t0 + .75, .35) * Math.PI) * .05; nt.textContent = fmt(v * k, dec); put(card, CX, yy, back(prog(t, Math.max(.1, t0 - .25), .45)) + bump, 0, prog(t, Math.max(.1, t0 - .25), .1)); if (a) { a.pop(t, .2); a.tick(t); } };
+  },
+  // รายการขึ้นทีละข้อตามคำพูด
+  list(g, S, K) {
+    const it = arr((Array.isArray(S.items) ? S.items : [S.items]).map((x) => (typeof x === 'string' ? { text: x } : x)), 'items', 2, 5, ['text']), n = it.length, rh = Math.min(168, 760 / Math.max(1, n)), y0 = MID - ((n - 1) * rh) / 2, B = beats(n, K, it);
+    const R = it.map((x, i) => { const c = G(g); rect(c, -430, -rh / 2 + 10, 860, rh - 20, C.surface, 34); const left = x.art ? (backing(c, -356, -rh * .38, 116, rh * .76), artAt(c, x.art, -356, rh * .32, { h: rh * .62, maxW: 98 })) : null; if (!left && !x.mark) { circ(c, -356, 0, 44, C.primary); textBox(c, -356, 0, String(i + 1), { size: 50, fill: C.onPrimary }); } const m = x.mark && mark(c, x.mark); if (m) put(m, left ? 360 : -356, 0, .86);
+      textBox(c, -278, 0, x.text ?? '', { size: 52, maxW: left && x.mark ? 560 : 680, anchor: 'start', lines: rh > 140 ? 2 : 1, lh: 1.25 }); K.sfx('pop', B[i]);
+      return (t) => { const k = eo(prog(t, B[i], .5)); put(c, CX + 260 * (1 - k), y0 + i * rh, 1, 0, prog(t, B[i], .2)); left?.tick(t); }; });
+    return (t) => R.forEach((f) => f(t));
+  },
+  // เส้นเวลา เช่น ระยะรอคอย ขั้นตอนตามวัน
+  timeline(g, S, K) {
+    const pts = arr(S.points, 'points', 2, 4, ['label']), n = pts.length, B = beats(n, K, pts), y0 = 610, dy = 640 / Math.max(1, n - 1), X = 230;
+    line(g, `M${X} ${y0} V${y0 + dy * (n - 1)}`, C.surface, 22); const f = line(g, '', C.primary, 22);
+    const R = pts.map((p, i) => { const y = y0 + dy * i, d = G(g), c = G(g); circ(d, 0, 0, 40, C.surface); circ(d, 0, 0, 29, p.mark ? toneOf(p.mark) : C.primary); rect(c, 0, -80, 650, 160, C.surface, 34); textBox(c, 36, p.sub ? -28 : 0, p.label ?? '', { size: 50, maxW: p.art ? 430 : 580, anchor: 'start', lines: 1 }); if (p.sub) textBox(c, 36, 36, p.sub, { size: 40, maxW: p.art ? 430 : 580, anchor: 'start', lines: 1, fill: C.muted, w: 600 }); const a = p.art && (backing(c, 560, -66, 150, 132), artAt(c, p.art, 560, 52, { h: 104, maxW: 128 })); K.sfx('pop', B[i]);
+      return (t) => { put(d, X, y, back(prog(t, B[i], .4))); put(c, 310 + 160 * (1 - eo(prog(t, B[i], .5))), y, 1, 0, prog(t, B[i], .2)); a && a.tick(t); }; });
+    return (t) => { let y = 0; for (let i = 1; i < n; i++) y += eio(prog(t, B[i] - .45, .5)); f.setAttribute('d', `M${X} ${y0} V${n2(y0 + dy * y + .1)}`); R.forEach((q) => q(t)); };
+  },
+  // ใบกรมธรรม์/แบบฟอร์ม ซูมไปบรรทัดที่สำคัญ
+  document(g, S, K) {
+    const rows = arr(S.rows, 'rows', 2, 5, ['k', 'v']), n = rows.length; if (!n) return () => {}; if (S.focus != null && !(Number.isInteger(S.focus) && S.focus >= 0 && S.focus < n)) { problem(`${NOW}: "focus" ต้องเป็นเลขแถว 0 ถึง ${n - 1}`); return () => {}; }
+    const fo = S.focus ?? n - 1, tf = K.T(S.at ?? 1), p = G(g), rh = 128, hh = 150 + n * rh + 40;
+    rect(p, -398, -hh / 2 + 14, 820, hh, INK, 36, { opacity: .12 }); rect(p, -410, -hh / 2, 820, hh, C.surface, 36); path(p, `M-410 ${-hh / 2 + 120} V${-hh / 2 + 36} Q-410 ${-hh / 2} -374 ${-hh / 2} H374 Q410 ${-hh / 2} 410 ${-hh / 2 + 36} V${-hh / 2 + 120} Z`, C.primary);
+    textBox(p, 0, -hh / 2 + 60, S.heading ?? 'กรมธรรม์ประกันภัย', { size: 50, maxW: 740, lines: 1, fill: C.onPrimary, on: C.primary });
+    const ry = (i) => -hh / 2 + 150 + rh * (i + .5), hl = rect(p, -388, ry(fo) - rh / 2 + 6, 776, rh - 12, softOf(rows[fo]?.mark), 24); let fv, fm;
+    rows.forEach((r, i) => { textBox(p, -356, ry(i), r.k ?? '', { size: 42, maxW: 310, anchor: 'start', fill: C.muted, w: 600, lines: 2, lh: 1.2 }); const v = textBox(p, -24, ry(i), r.v ?? '', { size: 46, maxW: r.mark ? 280 : 370, anchor: 'start', lines: 2, lh: 1.2, fill: i === fo && r.mark ? inkOf(r.mark) : C.text }); if (i < n - 1) rect(p, -356, ry(i) + rh / 2 - 1, 712, 3, C.border); if (r.mark) { const m = mark(p, r.mark); if (i === fo) fm = m; else put(m, 336, ry(i), .72); } if (i === fo) fv = v; });
+    K.sfx('paper', .05); K.sfx('small', tf); if (fm) K.sfx(rows[fo].mark, tf + .5);
+    return (t) => { const k = eo(prog(t, .1, .7)), z = eio(prog(t, tf - .1, .8)), s = 1 + .1 * z; put(p, CX, MID + 900 * (1 - k) - ry(fo) * z * .25 + Math.sin(t * 1.2) * 4, s, -2 * (1 - z)); show(hl, prog(t, tf, .25) * (t < tf + 1 ? .55 + .45 * Math.cos((t - tf) * 12) ** 2 : 1)); show(fv, prog(t, tf, .25)); if (fm) put(fm, 336, ry(fo), .78 * back(prog(t, tf + .45, .4))); };
+  },
+  // โล่/ร่มคุ้มครอง ของตกลงมาแล้วเด้งออก
+  protect(g, S, K) {
+    const under = arr(S.under ?? ['family'], 'under', 1, 2), falls = arr(S.falls ?? [], 'falls', 1, 4), t0 = K.T(S.at ?? 1), tb = t0 + .45;
+    const dome0 = G(g); path(dome0, `M-400 0 A400 400 0 0 1 400 0 Z`, C.primary, { opacity: .18 });
+    const a = under.map((x, i) => artAt(g, x, under.length > 1 ? 400 + i * 290 : CX, GROUND, { h: 370, maxW: under.length > 1 ? 290 : 440 }));
+    const R = 400, dome = G(g), d = `M${-R} 0 A${R} ${R} 0 0 1 ${R} 0`; line(dome, d, C.primary, 20); line(dome, `M${-R * .72} ${-R * .56} A${R * .91} ${R * .91} 0 0 1 ${-R * .3} ${-R * .86}`, C.surface, 12, { opacity: .8 });
+    const n = falls.length, every = clamp((K.dur - tb - .75) / Math.max(1, n), .3, 1.1), F = falls.map((s, i) => { const e = pill(g, 0, 0, s, { size: 42, maxW: 330, fill: C.bad, ink: C.surface }); const hx = [-150, 160, -50, 70][i], hy = -Math.sqrt(R * R - hx * hx) - 46, t1 = tb + .1 + i * every; K.sfx('small', t1 + .4); return { e, hx, hy, t1, dir: hx < 0 ? -1 : 1 }; });
+    K.sfx('shield', t0);
+    return (t) => {
+      a.forEach((x, i) => { x.pop(t, .15 + i * .15); x.tick(t); }); let hitp = 0;
+      F.forEach((f) => { const u = prog(t, f.t1, .42), v = Math.max(0, t - f.t1 - .42); if (v > 0) hitp += Math.exp(-v * 7); const x = CX + f.hx + f.dir * 330 * v, y = v > 0 ? GROUND + f.hy - 170 * v + 620 * v * v : lerp(300, GROUND + f.hy, u * u); put(f.e, x, y, 1, f.dir * v * 70, t < f.t1 ? 0 : 1 - prog(v, .45, .35)); });
+      for (const q of [dome0, dome]) put(q, CX, GROUND, back(prog(t, t0, .5)) * (1 + .025 * hitp), 0, prog(t, t0, .15));
+    };
+  },
+  // ถาม-ตอบแบบแชท · from: "customer" (ซ้าย) | "agent" (ขวา)
+  chat(g, S, K) {
+    const ms = arr(S.messages, 'messages', 1, 4, ['text']), B = beats(ms.length, K, ms); let y = 0;
+    const L = ms.map((m) => { const me = m.from === 'agent', c = G(g), b = G(c), t = textBox(c, 0, 0, m.text ?? '', { size: 50, maxW: 600, lines: 3, lh: 1.35, fill: me ? C.onPrimary : C.text, on: me ? C.primary : C.surface }), w = t.w + 80, h = t.h + 44; rect(b, -w / 2, -h / 2, w, h, me ? C.primary : C.surface, 40); path(b, me ? `M${w / 2 - 46} ${h / 2 - 6} L${w / 2 + 20} ${h / 2 + 26} L${w / 2 - 6} ${h / 2 - 46} Z` : `M${-w / 2 + 46} ${h / 2 - 6} L${-w / 2 - 20} ${h / 2 + 26} L${-w / 2 + 6} ${h / 2 - 46} Z`, me ? C.primary : C.surface); const r = { c, w, h, me, y: y + h / 2 }; y += h + 44; return r; });
+    const top = Math.max(520, 930 - (y - 44) / 2); if (top + y > GROUND + 40) problem(`${NOW}: ข้อความแชทยาวเกินจอ ให้ย่อหรือแยกฉาก`); B.forEach((b) => K.sfx('chat', b));
+    const pa = y < 460 ? [artAt(g, 'worried', 190, GROUND, { h: 250 }), ms.some((m) => m.from === 'agent') && artAt(g, 'agent', 880, GROUND, { h: 250 })].filter(Boolean) : [], lift = pa.length ? 130 : 0;
+    return (t) => { L.forEach((m, i) => { const k = back(prog(t, B[i], .4)); put(m.c, (m.me ? 985 - m.w / 2 : 95 + m.w / 2) + (m.me ? 1 : -1) * 60 * (1 - k), top + m.y - lift, k, 0, prog(t, B[i], .1)); }); pa.forEach((a, i) => { a.pop(t, .1 + i * .3); a.tick(t); }); };
+  },
+  // ขั้นตอน/เหตุไปผล มีเส้นวิ่งเชื่อม
+  flow(g, S, K) {
+    const st = arr(S.steps, 'steps', 2, 3, ['label']), n = st.length, B = beats(n, K, st), xs = n === 2 ? [290, 790] : [205, 540, 875], cw = n === 2 ? 400 : 290, y = 930;
+    const L = xs.slice(1).map((x, i) => { const a = xs[i] + cw / 2 + 4, b = x - cw / 2 - 4; line(g, `M${a} ${y} H${b}`, C.muted, 10, { opacity: .35 }); return { a, b, e: line(g, '', C.primary, 10), h: path(g, 'M-2 -20 L22 0 L-2 20 Z', C.primary) }; });
+    const R = st.map((s, i) => { const c = G(g); rect(c, -cw / 2, -230, cw, 460, C.surface, 38); backing(c, 0, -206, cw - 48, 296); const a = artAt(c, s.art ?? 'policy', 0, 70, { h: 240, maxW: cw - 50 }); textBox(c, 0, 150, s.label ?? '', { size: 44, min: 30, maxW: cw - 36, lines: 2, lh: 1.25 }); const m = s.mark && mark(c, s.mark); if (m) put(m, cw / 2 - 30, -206, .75); K.sfx('pop', B[i]); return (t) => { put(c, xs[i], y, back(prog(t, B[i], .45)), 0, prog(t, B[i], .1)); a.tick(t); }; });
+    return (t) => { L.forEach((l, i) => { const k = eio(prog(t, B[i + 1] - .4, .4)), x = lerp(l.a, l.b, k); l.e.setAttribute('d', k > 0 ? `M${l.a} ${y} H${n2(x)}` : ''); put(l.h, x - 10, y, 1, 0, k > 0 ? 1 : 0); }); R.forEach((f) => f(t)); };
+  },
+  // ปิดคลิป: โลโก้ ชื่อ ช่องทาง ปุ่มชวน
+  end(g, S, K) {
+    const c = G(g), lg = IMGS.__logo, ch = 300 + (S.name ? 90 : 0) + (S.contact?.length ?? 0) * 70 + (S.action ? 50 : 0); rect(c, -410, -ch / 2, 820, ch, C.surface, 48); let y = -ch / 2 + 130;
+    if (lg) { const s = Math.min(420 / lg.w, 170 / lg.h); if (C === THEMES.dark) rect(c, (-lg.w * s) / 2 - 36, y - 93, lg.w * s + 72, lg.h * s + 56, '#ffffff', 28); el('image', { href: lg.url, x: (-lg.w * s) / 2, y: y - 65, width: lg.w * s, height: lg.h * s }, c); y += 190; } else { const q = G(c, { transform: `translate(0 ${y + 110}) scale(.42)` }); ART.shield.draw(q); y += 190; }
+    if (S.name) { textBox(c, 0, y, S.name, { size: 60, maxW: 740, lines: 1 }); y += 90; }
+    for (const s of arr(S.contact ?? [], 'contact', 0, 3)) { textBox(c, 0, y, s, { size: 44, maxW: 740, lines: 1, fill: C.muted, w: 600 }); y += 70; }
+    const t1 = K.T(S.at ?? 1), b = S.action && pill(g, CX, MID, S.action, { size: 54, maxW: 780, padX: 56, fill: C.primary, ink: C.onPrimary }); K.sfx('move', .05); if (b) K.sfx('call', t1);
+    return (t) => { put(c, CX, MID - 30, back(prog(t, .1, .55)), 0, prog(t, .1, .1)); if (b) put(b, CX, MID - 30 + ch / 2, back(prog(t, t1, .45)) * (1 + .025 * Math.sin(t * 5)), 0, prog(t, t1, .1)); };
+  },
+  // ภาพที่ Claude วาดเองเป็น SVG (ไฟล์ในโฟลเดอร์ ภาพ) · <g data-at="1" data-in="pop|left|right|up|fade|draw">
+  custom(g, S, K) {
+    need(S, ['svg']); const src = SVGS[S.svg]; if (!src) { problem(`${NOW}: ไม่พบไฟล์ ภาพ/${S.svg}`); return () => {}; }
+    const d = new DOMParser().parseFromString(src, 'image/svg+xml').documentElement; if (d.nodeName !== 'svg') { problem(`${NOW}: ไฟล์ ${S.svg} ไม่ใช่ SVG ที่ใช้ได้`); return () => {}; }
+    d.querySelectorAll('script,foreignObject').forEach((e) => e.remove()); const vb = (d.getAttribute('viewBox') ?? '0 0 900 740').split(/[\s,]+/).map(Number), s = Math.min(960 / vb[2], 740 / vb[3]); if (!(s > 0)) { problem(`${NOW}: viewBox ของ ${S.svg} ผิด`); return () => {}; }
+    const r = G(g, { transform: `translate(${CX - (vb[2] * s) / 2} ${GROUND - vb[3] * s}) scale(${s}) translate(${-vb[0]} ${-vb[1]})` }); [...d.childNodes].forEach((x) => r.appendChild(document.importNode(x, true)));
+    const it = [...r.querySelectorAll('[data-at]')].map((e) => { const t0 = K.T(+e.dataset.at), m = e.dataset.in ?? 'pop', base = e.getAttribute('transform') ?? ''; const bb = e.getBBox(); if (m === 'draw') e.querySelectorAll('path,line,polyline,circle').forEach((x) => { x.setAttribute('pathLength', 1); x.setAttribute('stroke-dasharray', 1); }); else K.sfx('pop', t0); return { e, t0, m, base, cx: bb.x + bb.width / 2, cy: bb.y + bb.height / 2 }; });
+    return (t) => it.forEach(({ e, t0, m, base, cx, cy }) => { const k = eo(prog(t, t0, .6)), o = prog(t, t0, .15); show(e, o); if (m === 'draw') e.querySelectorAll('path,line,polyline,circle').forEach((x) => x.setAttribute('stroke-dashoffset', n2(1 - k))); else { const b = back(prog(t, t0, .5)), q = 260 * (1 - k); e.setAttribute('transform', base + (m === 'pop' ? ` translate(${cx} ${cy}) scale(${Math.max(.001, n2(b))}) translate(${-cx} ${-cy})` : m === 'left' ? ` translate(${-q} 0)` : m === 'right' ? ` translate(${q} 0)` : m === 'up' ? ` translate(0 ${q})` : '')); } });
+  },
+};
+let SVGS = {};
