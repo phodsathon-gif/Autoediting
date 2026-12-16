@@ -1,9 +1,9 @@
 6809 insurance-avatar/SKILL.md
-23429 insurance-daily/SKILL.md
+23815 insurance-daily/SKILL.md
 10347 insurance-daily/references/clip.md
 43316 insurance-daily/scripts/daily.py
 8351 insurance-daily/scripts/start.py
-21374 insurance-motion/SKILL.md
+21757 insurance-motion/SKILL.md
 14662 insurance-motion/engine/film.js
 1036 insurance-motion/engine/page.html
 26676 insurance-motion/engine/scenes.js
@@ -16,9 +16,10 @@
 5234 insurance-shared/memory.md
 5136 insurance-shared/mix.md
 11439 insurance-shared/pictures.md
+8665 insurance-shared/script-review.md
 5228 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
-23539 insurance-shared/tiktok-script.md
+23723 insurance-shared/tiktok-script.md
 19301 insurance-shared/engine/art.js
 9479 insurance-shared/engine/core.js
 67955 insurance-shared/engine/logo.png
@@ -153,8 +154,8 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-23089 insurance-start/SKILL.md
-20013 insurance-talk/SKILL.md
+23473 insurance-start/SKILL.md
+20396 insurance-talk/SKILL.md
 11521 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py
 3759 insurance-ultimate/SKILL.md
