@@ -1,6 +1,7 @@
 """ภาพประกอบจาก Google (Skill 5) ใช้ร่วมกับ Skill 1–2 (Skill 3 ไม่ใส่ภาพเสริม) · กติกาใช้งานอยู่ใน <SHARED>\\pictures.md
 Claude ค้น Google รูปภาพ (ตัวกรองครีเอทีฟคอมมอนส์) ในเบราว์เซอร์ของตัวเอง แล้วส่งภาพที่คัดได้ให้คำสั่งนี้
 python pictures.py offer <คลิป> <ฉาก> "<คำค้น>" "<ลิงก์ภาพ> | <หน้าต้นทาง> | <สัญญาอนุญาต> | <ผู้สร้าง>" ...   (1–4 ภาพ) → หน้า เลือกภาพ.html
+python pictures.py show <คลิป>                    เปิดหน้าเลือกภาพบนจอผู้ใช้ (ทำหลัง offer ครบทุกฉาก)
 python pictures.py pick <คลิป> <ฉาก> <เลขภาพ>               ภาพที่ผู้ใช้เลือก → โฟลเดอร์ ภาพ (ชื่อ ฉาก<N>.jpg) + จดที่มา
 python pictures.py add <คลิป> "<ไฟล์หรือลิงก์ภาพ>" [ชื่อ]   ภาพที่ผู้ใช้หามาเอง → โฟลเดอร์ ภาพ + จดที่มา
 โหลดภาพมาเก็บในเครื่อง ไม่ดึงจากเว็บตอนทำวิดีโอ"""
@@ -66,12 +67,21 @@ def page(d):
         n = int(re.sub(r'\D', '', f))
         try: cs = json.load(open(os.path.join(w, f), encoding='utf-8')); assert isinstance(cs, dict)
         except (OSError, ValueError, AssertionError): continue
-        cards = ''.join(f'<figure><b>{k + 1}</b><img src="_work/ค้นภาพ/{html.escape(urllib.parse.quote(txt(c.get("file"))))}"><figcaption>{html.escape(txt(c.get("site")))} · {html.escape(txt(c.get("license")))} · {html.escape(txt(c.get("by")))}</figcaption></figure>' for k, c in enumerate(cs.get('options', [])) if isinstance(c, dict))
+        cards = ''.join(f'<figure data-s="{n}" data-k="{k + 1}" tabindex="0"><b>{k + 1}</b><i>✓ เลือกแล้ว</i><img src="_work/ค้นภาพ/{html.escape(urllib.parse.quote(txt(c.get("file"))))}"><figcaption>{html.escape(txt(c.get("site")))} · {html.escape(txt(c.get("license")))} · {html.escape(txt(c.get("by")))}</figcaption></figure>' for k, c in enumerate(cs.get('options', [])) if isinstance(c, dict))
         say = html.escape(re.sub(r'[*|]', ' ', sy[n - 1]) if n <= len(sy) else '')
-        rows += f'<section><h2>ฉาก {n}</h2><p class="say">{say}</p><p class="q">ค้นว่า: {html.escape(txt(cs.get("q")))}</p><div class="row">{cards}</div></section>'
-    css = 'body{font-family:Tahoma,sans-serif;background:#f3f5fb;margin:0;color:#1b2340}header{background:#1f4fa3;color:#fff;padding:18px 28px}h1{margin:0;font-size:26px}header p{margin:6px 0 0}section{background:#fff;margin:18px 28px;padding:16px 20px;border-radius:14px}h2{color:#f08a24;margin:0}.say{font-size:18px;margin:6px 0}.q{color:#778;margin:0 0 10px;font-size:13px}.row{display:flex;gap:14px;flex-wrap:wrap}figure{margin:0;width:260px;position:relative}figure img{width:260px;height:180px;object-fit:cover;border-radius:10px;display:block}figure b{position:absolute;left:8px;top:8px;background:#f08a24;color:#fff;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:22px}figcaption{font-size:12px;color:#667;margin-top:4px}'
+        rows += f'<section><h2>ฉาก {n}</h2><p class="say">{say}</p><p class="q">ค้นว่า: {html.escape(txt(cs.get("q")))}</p><div class="row">{cards}<figure class="none" data-s="{n}" data-k="หาใหม่" tabindex="0"><i>✓ เลือกแล้ว</i><span>ไม่ชอบสักภาพ<br>ให้หาใหม่</span></figure></div></section>'
+    css = 'body{font-family:Tahoma,sans-serif;background:#f3f5fb;margin:0;color:#1b2340}header{background:#1f4fa3;color:#fff;padding:18px 28px}h1{margin:0;font-size:26px}header p{margin:6px 0 0}section{background:#fff;margin:18px 28px;padding:16px 20px;border-radius:14px}h2{color:#f08a24;margin:0}.say{font-size:18px;margin:6px 0}.q{color:#778;margin:0 0 10px;font-size:13px}.row{display:flex;gap:14px;flex-wrap:wrap}figure{margin:0;width:260px;position:relative}figure img{width:260px;height:180px;object-fit:cover;border-radius:10px;display:block}figure b{position:absolute;left:8px;top:8px;background:#f08a24;color:#fff;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:22px}figcaption{font-size:12px;color:#667;margin-top:4px}figure{cursor:pointer;border:5px solid transparent;border-radius:14px;padding:3px}figure:hover{border-color:#f6c08a}figure.on{border-color:#f08a24;background:#fff3e6}figure i{display:none;position:absolute;right:10px;top:10px;background:#1f4fa3;color:#fff;font-style:normal;padding:4px 10px;border-radius:20px;font-size:15px}figure.on i{display:block}figure.none{width:170px;display:grid;place-items:center;background:#eef1f8;min-height:180px;text-align:center;font-size:17px;color:#445}body{padding-bottom:220px}#bar{position:fixed;left:0;right:0;bottom:0;background:#1b2340;color:#fff;padding:14px 28px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:18px}#ans{flex:1;min-width:200px}#copy{font-size:22px;padding:14px 28px;border:0;border-radius:12px;background:#f08a24;color:#fff;cursor:pointer;font-family:inherit}#copy:disabled{background:#667;cursor:default}'
+    js = ("const pick={},all=[...new Set([...document.querySelectorAll('figure')].map(f=>f.dataset.s))];"
+          "const ans=document.getElementById('ans'),btn=document.getElementById('copy');"
+          "function txt(){return all.filter(s=>pick[s]).map(s=>'ฉาก '+s+' '+(pick[s]==='หาใหม่'?'หาภาพใหม่':'เอาภาพ '+pick[s])).join(', ')}"
+          "function draw(){const left=all.filter(s=>!pick[s]);ans.textContent=left.length?'กดเลือกให้ครบทุกฉาก (เหลือ ฉาก '+left.join(', ')+')':'ครบแล้ว กดปุ่มสีส้ม แล้วไปวางในแชท Claude (กด Ctrl+V แล้ว Enter)';btn.disabled=!all.length||!!left.length;if(!all.length)ans.textContent='ยังไม่มีภาพให้เลือก';btn.textContent='คัดลอกคำตอบ'}"
+          "function sel(f){pick[f.dataset.s]=f.dataset.k;document.querySelectorAll('figure[data-s=\"'+f.dataset.s+'\"]').forEach(x=>x.classList.toggle('on',x===f));draw()}"
+          "document.querySelectorAll('figure').forEach(f=>{f.onclick=()=>sel(f);f.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sel(f)}}});"
+          "function old(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}"
+          "btn.onclick=async()=>{const t='เลือกภาพแล้ว: '+txt();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){ok=old(t)}"
+          "if(ok){btn.textContent='คัดลอกแล้ว ✓';ans.textContent='ไปที่แชท Claude กด Ctrl+V แล้ว Enter ได้เลย'}else{ans.textContent='คัดลอกเองไม่ได้ พิมพ์ข้อความนี้ในแชท Claude: '+t}};draw();")
     p = os.path.join(d, 'เลือกภาพ.html')
-    open(p, 'w', encoding='utf-8').write(f'<!doctype html><meta charset="utf-8"><title>เลือกภาพ</title><style>{css}</style><header><h1>เลือกภาพประกอบ</h1><p>บอก Claude ว่าฉากไหนเอาภาพเลขไหน เช่น "ฉาก 2 เอาภาพ 3" · ไม่ชอบสักภาพ บอกให้หาใหม่ได้</p></header>{rows}')
+    open(p, 'w', encoding='utf-8').write(f'<!doctype html><meta charset="utf-8"><title>เลือกภาพ</title><style>{css}</style><header><h1>เลือกภาพประกอบ</h1><p>กดภาพที่ชอบ ฉากละ 1 ภาพ (กดซ้ำเปลี่ยนได้) · ไม่ชอบสักภาพ กดช่อง "ให้หาใหม่" · ครบแล้วกดปุ่มสีส้มข้างล่าง</p></header>{rows}<div id="bar"><span id="ans"></span><button id="copy">คัดลอกคำตอบ</button></div><script>{js}</script>')
     return p
 
 
@@ -98,7 +108,7 @@ def offer(d, n, q, *items):
     opts = [c for c, _ in got]
     json.dump({'q': q, 'options': opts}, open(os.path.join(w, f'ฉาก{n}.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     for i, c in enumerate(opts): print(f'{i + 1}. {c["site"]} · {c["license"]} · {c["by"]} → {os.path.join(w, c["file"])}')
-    print(f'หน้าเลือกภาพ: {page(d)}')
+    print(f'หน้าเลือกภาพ: {page(d)} (offer ครบทุกฉากแล้ว รัน show เพื่อเปิดให้ผู้ใช้)')
 
 
 def note(d, name, line):
@@ -159,6 +169,11 @@ def add(d, src, name=None):
 
 def main(a):
     if a[:1] == ['offer'] and len(a) >= 5: return offer(*a[1:])
+    if a[:1] == ['show'] and len(a) == 2:
+        d = clip(a[1]); p = os.path.join(d, 'เลือกภาพ.html')
+        if not os.path.isfile(p): fail('ยังไม่มีหน้าเลือกภาพ รัน offer ก่อน')
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from show import show
+        return 0 if show(page(d)) else 1
     if a[:1] == ['pick'] and len(a) == 4: return pick(*a[1:])
     if a[:1] == ['add'] and len(a) in (3, 4): return add(*a[1:])
     print(__doc__); return 2

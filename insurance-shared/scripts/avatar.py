@@ -299,7 +299,9 @@ def cmd_page():
     eng = Path(ROOT, 'engine', 'avatar')
     open(out, 'w', encoding='utf-8').write(PAGE.format(n=len(characters()), cards=''.join(cards), data=json.dumps(data, ensure_ascii=False).replace('</', '<\\/'),
                                                      rt=(eng / 'avatar-rt.js').as_uri(), layer=(eng / 'layer.js').as_uri()))
-    print(f'หน้าดูตัวการ์ตูน ({len(data)} ท่า) ให้ผู้ใช้ดับเบิลคลิกเปิด:\n{out}')
+    print(f'หน้าดูตัวการ์ตูน ({len(data)} ท่า):')
+    sys.path.insert(0, str(Path(__file__).resolve().parent)); from show import show
+    show(out)
 
 
 # ---------- ใช้ใน Skill 1–3 ----------
