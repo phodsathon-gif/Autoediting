@@ -37,7 +37,7 @@
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
-14462 insurance-shared/scripts/pictures.py
+14629 insurance-shared/scripts/pictures.py
 91 insurance-shared/scripts/requirements.txt
 37465 insurance-shared/scripts/sounds.py
 17575 insurance-shared/scripts/talk.py
