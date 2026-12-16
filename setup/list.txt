@@ -1,7 +1,7 @@
 6381 insurance-avatar/SKILL.md
-21872 insurance-daily/SKILL.md
-11009 insurance-daily/references/clip.md
-45589 insurance-daily/scripts/daily.py
+21867 insurance-daily/SKILL.md
+10010 insurance-daily/references/clip.md
+43291 insurance-daily/scripts/daily.py
 8351 insurance-daily/scripts/start.py
 20331 insurance-motion/SKILL.md
 14624 insurance-motion/engine/film.js
@@ -11,11 +11,11 @@
 12765 insurance-motion/references/scenes.md
 16546 insurance-motion/scripts/make.py
 4245 insurance-motion/scripts/start.py
-6054 insurance-pictures/SKILL.md
+6188 insurance-pictures/SKILL.md
 12707 insurance-shared/avatar.md
 5234 insurance-shared/memory.md
-5296 insurance-shared/mix.md
-11625 insurance-shared/pictures.md
+5136 insurance-shared/mix.md
+11439 insurance-shared/pictures.md
 4878 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
 19301 insurance-shared/engine/art.js
@@ -37,7 +37,7 @@
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
-14576 insurance-shared/scripts/pictures.py
+14462 insurance-shared/scripts/pictures.py
 91 insurance-shared/scripts/requirements.txt
 37465 insurance-shared/scripts/sounds.py
 17575 insurance-shared/scripts/talk.py
@@ -154,7 +154,7 @@
 18273 insurance-talk/SKILL.md
 11184 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py
-3720 insurance-ultimate/SKILL.md
+3759 insurance-ultimate/SKILL.md
 1093 kien-thai/LICENSE
 23781 kien-thai/SKILL.md
 23152 kien-thai/references/ai-tells.md

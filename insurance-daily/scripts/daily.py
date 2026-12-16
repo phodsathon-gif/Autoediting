@@ -19,7 +19,7 @@ VIDEO = ('.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.3gp', '.mts')
 PAD = 2.5           # เผื่อขอบกล่องเบลอ (% ของจอ) เผื่อมือสั่น
 BLUR = 22           # ความเบลอ (ใกล้เคียงคลิปลอง 4)
 FACE = {'x': 50, 'y': 42, 'h': 38}      # ตัวตัดต่อต้องมีค่านี้ คลิปชีวิตประจำวันไม่มีภาพประกอบทับหน้า ใช้ค่ากลางตามคลิปลอง 4
-TALK_KEYS = 'say read note noteAt button buttonAt big sound avatar pic'
+TALK_KEYS = 'say read note noteAt button buttonAt big sound avatar'
 OWN_KEYS = 'shot hide phone screen'
 VERSION = 3
 SW, SH = 540, 1170     # หน้าจอมือถือที่ขึ้นทับคลิป (สัดส่วน 9:19.5)
@@ -74,6 +74,7 @@ def check_clip(d, c, final=False):
     if final and c.get('blur') not in (True, False): say_error('ยังไม่ได้ถามผู้ใช้ว่าจะเบลอไหม ต้องถามทุกครั้ง แล้วใส่ "blur": true (เบลอ) หรือ false (ไม่เบลอ)')
     for i, s in enumerate(c['scenes']):
         n = f'ฉาก {i + 1}'; x = sorted(set(s) - set((TALK_KEYS + ' ' + OWN_KEYS).split()))
+        if s.get('pic') is not None: say_error(f'{n} คลิปชีวิตประจำวันไม่มีภาพประกอบครึ่งบน ("pic") ให้ลบออก เล่าด้วยฟุตเทจอย่างเดียว')      # ผู้ใช้สั่ง 16 ธ.ค. (ต่อ 143 ต่อ)
         if x: say_error(f'{n} มีช่องที่ไม่รู้จัก: {", ".join(x)} (ใช้ได้: {TALK_KEYS} {OWN_KEYS})')
         sh = s.get('shot')
         if final and sh is None: say_error(f'{n} ยังไม่ได้เลือกภาพ ("shot": {{"file": ชื่อคลิป, "at": วินาทีเริ่ม}})')
@@ -106,18 +107,6 @@ def check_clip(d, c, final=False):
             if kind != 'chat' and sc.get('text'): say_error(f'{n} จอมือถือแบบ {kind} ไม่แสดง "text" ให้ลบออก หรือเปลี่ยนเป็น "type": "chat"')
             if kind == 'plain' and sc.get('name'): say_error(f'{n} จอมือถือเปล่า (plain) ไม่แสดง "name" ให้ลบออก หรือเลือก "type": "call"/"chat"')
             if ph is not None: say_error(f'{n} ใส่ได้อย่างเดียว "phone" (การ์ดเด้ง) หรือ "screen" (ภาพมือถือ) ขึ้นที่เดียวกันจะทับกัน')
-        pc = s.get('pic')      # ภาพประกอบครึ่งบน (Skill 5 / ภาพของผู้ใช้) ผู้ใช้สั่ง 16 ธ.ค.
-        if pc is not None:
-            ANIM = ('show', 'crash', 'number', 'bars', 'list', 'split', 'custom')      # Skill 6: ภาพเคลื่อนไหวครึ่งบนแบบคลิปพูดหน้ากล้อง (ผู้ใช้สั่ง 16 ธ.ค.) ช่องย่อยให้ตัวตัดต่อส่วนกลางตรวจ
-            if not isinstance(pc, dict) or pc.get('type') not in ('photo',) + ANIM: say_error(f'{n} "pic" ต้องเป็นรูปจริง {{"type": "photo", "image": "ชื่อไฟล์ในโฟลเดอร์ ภาพ"}} หรือภาพเคลื่อนไหวแบบคลิปพูดหน้ากล้อง ("type": {" / ".join(ANIM)})')
-            if pc['type'] == 'photo':
-                if set(pc) - {'type', 'image', 'fit'} or not isinstance(pc.get('image'), str) or pc.get('fit', 'cover') not in ('cover', 'contain'): say_error(f'{n} "pic" รูปจริงต้องเป็น {{"type": "photo", "image": "ชื่อไฟล์ในโฟลเดอร์ ภาพ"}} (เอกสาร/ภาพหน้าจอ ใส่ "fit": "contain")')
-                if re.search(r'[\\/]', pc['image']) or not pc['image'].lower().endswith(('.png', '.jpg', '.jpeg', '.webp')): say_error(f'{n} "pic" ต้องเป็นชื่อไฟล์ภาพ (png jpg webp) ในโฟลเดอร์ ภาพ ไม่ใส่ชื่อโฟลเดอร์')
-                if not os.path.isfile(os.path.join(d, 'ภาพ', pc['image'])): say_error(f'{n} ไม่พบรูป "{pc["image"]}" ในโฟลเดอร์ ภาพ')
-            elif pc['type'] == 'custom':
-                if not isinstance(pc.get('svg'), str) or re.search(r'[\\/]', pc['svg']) or not pc['svg'].lower().endswith('.svg'): say_error(f'{n} "pic" แบบ custom ต้องมี "svg": "ชื่อไฟล์.svg" ในโฟลเดอร์ ภาพ')
-                if not os.path.isfile(os.path.join(d, 'ภาพ', pc['svg'])): say_error(f'{n} ไม่พบไฟล์ "{pc["svg"]}" ในโฟลเดอร์ ภาพ')
-            if ph is not None or sc is not None: say_error(f'{n} มีภาพประกอบครึ่งบนแล้ว ใส่ "phone" หรือ "screen" ไม่ได้ (ขึ้นที่เดียวกันจะทับกัน)')
 
     sc = [(i, s) for i, s in enumerate(c['scenes']) if isinstance(s, dict) and s.get('screen') is not None]      # ภาพมือถือสูงถึงเหนือซับ ซับต้องบรรทัดเดียว ตัวปกติ (ผู้ใช้สั่ง 15 ธ.ค. ภาพห้ามทับตัวอักษร)
     for i, s in sc:
