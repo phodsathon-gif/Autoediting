@@ -14,7 +14,7 @@
 6054 insurance-pictures/SKILL.md
 12707 insurance-shared/avatar.md
 5234 insurance-shared/memory.md
-9479 insurance-shared/pictures.md
+11395 insurance-shared/pictures.md
 4878 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
 19301 insurance-shared/engine/art.js
