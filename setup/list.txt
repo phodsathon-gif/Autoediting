@@ -153,7 +153,7 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-23065 insurance-start/SKILL.md
+23089 insurance-start/SKILL.md
 20013 insurance-talk/SKILL.md
 11521 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py
