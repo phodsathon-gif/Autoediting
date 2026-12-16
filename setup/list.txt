@@ -11,10 +11,10 @@
 12162 insurance-motion/references/scenes.md
 16546 insurance-motion/scripts/make.py
 4245 insurance-motion/scripts/start.py
-5928 insurance-pictures/SKILL.md
+6054 insurance-pictures/SKILL.md
 12707 insurance-shared/avatar.md
 5234 insurance-shared/memory.md
-7102 insurance-shared/pictures.md
+9479 insurance-shared/pictures.md
 4878 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
 19301 insurance-shared/engine/art.js
@@ -36,7 +36,7 @@
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
-17941 insurance-shared/scripts/pictures.py
+14576 insurance-shared/scripts/pictures.py
 91 insurance-shared/scripts/requirements.txt
 37465 insurance-shared/scripts/sounds.py
 17575 insurance-shared/scripts/talk.py
