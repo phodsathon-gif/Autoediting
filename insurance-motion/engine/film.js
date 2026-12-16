@@ -1,14 +1,19 @@
 // ทั้งคลิปเป็นโลกเดียวต่อเนื่อง: กล้องเลื่อนตามถนนจากฉากหนึ่งไปอีกฉาก (ไม่มีภาพดับ/จางระหว่างฉาก)
 // window.build({clip, timing, images, svgs, logo}) → {dur, problems, sfx} · window.render(t) วาดเฟรมที่เวลา t
-const MOVE = 0.62; let FILM = null, late = false;
+const MOVE = 0.62, END = 3, STILL = 3; let FILM = null, late = false;      // END = จอปิดหลังเสียงจบ (วิ) · STILL = ภาพนิ่งนานสุดที่ยอมได้ (วิ)
 async function loadImg(url) { const i = new Image(); i.src = url; await i.decode(); return { url, w: i.naturalWidth || 400, h: i.naturalHeight || 400 }; }
 window.build = async (o) => {
-  const { clip, timing } = o; problems.length = 0; const root = document.getElementById('stage'); root.replaceChildren();
+  const { clip } = o; problems.length = 0;
+  // จอปิด (โลโก้ + ปุ่มชวน) ต่อท้ายเสียงพูดเอง 3 วิ เหมือน Skill 2–3 · "end": false = ไม่มี · ฉากสุดท้ายเป็น end อยู่แล้ว = ใช้ฉากนั้น
+  if (clip.end != null && clip.end !== false && (typeof clip.end !== 'object' || Array.isArray(clip.end))) problem('"end" ต้องเป็น {"text": ..., "action": ...} หรือ false');
+  const auto = clip.end !== false && clip.scenes.length && clip.scenes[clip.scenes.length - 1].scene !== 'end', T0 = o.timing, E = typeof clip.end === 'object' && clip.end ? clip.end : {};
+  const SC = auto ? [...clip.scenes, { ...E, scene: 'end', say: '' }] : clip.scenes;
+  const timing = auto ? { ...T0, dur: T0.dur + END, scenes: [...T0.scenes, { start: T0.dur + .1, end: T0.dur + END, phrases: [T0.dur + .1] }] } : T0; const root = document.getElementById('stage'); root.replaceChildren();
   if (clip.theme && !THEMES[clip.theme]) problem(`theme ใช้ได้: ${Object.keys(THEMES).join(', ')}`);
   C = THEMES[clip.theme] ?? THEMES.light; await Promise.all([600, 700, 800].map((w) => document.fonts.load(`${w} 40px NST`, 'กขa1')));
   IMGS = {}; SVGS = o.svgs ?? {}; for (const [k, u] of Object.entries(o.images ?? {})) { try { IMGS[k] = await loadImg(u); } catch { problem(`เปิดรูป ${k} ไม่ได้`); } }
   if (o.logo) { try { IMGS.__logo = await loadImg(o.logo); } catch { problem('ไฟล์โลโก้ FairDee ของ Skill เสีย ให้ติดตั้ง Skill ใหม่ (ไม่ใช่ปัญหาของ clip.json)'); } }
-  const dark = C === THEMES.dark, n = clip.scenes.length, names = o.sounds ?? [], plan = [];
+  const dark = C === THEMES.dark, n = SC.length, names = o.sounds ?? [], plan = [];
   // ---------- ฉากหลังยาวทั้งเรื่อง ----------
   rect(root, 0, 0, W, H, C.bg); const far = G(root), mid = G(root), world = G(root), wide = (k) => W * (1 + (n - 1) * k) + 400;
   const c1 = mix(C.bg, C.tint, dark ? .1 : .1), c2 = mix(C.bg, C.tint, dark ? .18 : .2), cloud = dark ? C.surface2 : mix(C.bg, '#ffffff', .62);
@@ -19,8 +24,8 @@ window.build = async (o) => {
   rect(root, 0, 0, 0, 0, C.bg); const road = G(root); root.insertBefore(road, world); const LW = W * n + 1400;
   rect(road, -700, GROUND - 14, LW, 26, dark ? C.border : '#ffffff'); const fg = mix(C.bg, C.tint, dark ? .24 : .3); rect(road, -700, GROUND + 12, LW, 92, dark ? C.surface2 : mix(C.muted, '#ffffff', .12)); rect(road, -700, GROUND + 104, LW, H, fg); rect(road, -700, GROUND + 104, LW, 14, dark ? C.border : '#ffffff'); for (let x = -700, i = 0; x < LW; x += 270, i++) el('ellipse', { cx: x, cy: H + 60, rx: 250, ry: 190 + ((i * 61) % 70), fill: mix(C.bg, C.tint, dark ? .3 : .37) }, road); for (let x = -700; x < LW; x += 190) rect(road, x, GROUND + 52, 100, 12, dark ? C.muted : '#ffffff', 6, { opacity: .75 });
   // ---------- ฉาก ----------
-  const film = clip.scenes.map((S, i) => {
-    const tm = timing.scenes[i], g = G(world), s0 = i ? (timing.scenes[i - 1].end + tm.start) / 2 - MOVE / 2 : 0, s1 = i < n - 1 ? (tm.end + timing.scenes[i + 1].start) / 2 + MOVE / 2 : timing.dur; NOW = `ฉาก ${i + 1}`;
+  const film = SC.map((S, i) => {
+    const tm = timing.scenes[i], g = G(world), s0 = i ? (timing.scenes[i - 1].end + tm.start) / 2 - MOVE / 2 : 0, s1 = i < n - 1 ? (tm.end + timing.scenes[i + 1].start) / 2 + MOVE / 2 : timing.dur; NOW = auto && i === n - 1 ? 'จอปิด' : `ฉาก ${i + 1}`;
     const cues = []; const at = tm.phrases.map((x, k) => Math.max(k ? 0 : .12, x - s0)), dur = s1 - s0, K = { at, dur, T: (k) => { k = Math.max(0, Math.round(k)); return k < at.length ? at[k] : at.length > 1 || k === 0 ? at[at.length - 1] + .5 * (k - at.length + 1) : Math.min(dur * .7, at[0] + k * .65); }, sfx: (kind, t) => { if (!CUE[kind]) return; cues.push({ kind, t: Math.max(0, s0 + t) }); if (!['good', 'bad', 'warn', 'ask', 'call', 'count'].includes(kind) && t > s1 - s0 - .35) late = true; } };
     const fn = SCENES[S.scene], before = problems.length; let tick = () => {}; late = false; if (!fn) problem(`${NOW}: ไม่รู้จักชนิดฉาก "${S.scene}" ใช้ได้: ${Object.keys(SCENES).join(', ')}`); else {
       checkAt(S, at.length);
@@ -32,7 +37,7 @@ window.build = async (o) => {
     plan.push({ s0, cues, want: readSound(S.sound, names, at.length), phraseAt: at.map((x) => s0 + x), main: s0 + K.T(Number.isInteger(S.at) ? S.at : 0) });
     let title = null; if (S.title) { title = G(world); const b = G(title), t = textBox(title, 0, 0, S.title, { size: 92, min: 56, maxW: 820, lines: 2, w: 800, lh: 1.36 }), w = t.w + 76, h = t.h + 26; rect(b, -w / 2, -h / 2, w, h, C.surface, 36); title._bar = rect(b, -60, h / 2 - 7, 120, 14, C.hot, 7); title._y = 330; }
     // คำบรรยายทีละวลี บรรทัดเดียว เว้นขอบซ้าย/ขวาจากปุ่มของแอป
-    const ph = String(S.say).split('|').map((x) => x.trim()).filter(Boolean); NOW = `ฉาก ${i + 1} คำบรรยาย`;
+    const ph = String(S.say ?? '').split('|').map((x) => x.trim()).filter(Boolean); NOW = `${NOW} คำบรรยาย`;
     const subs = clip.subtitles === false ? [] : ph.map((x, k) => { const q = G(root); const bx = G(q), t = textBox(q, 0, 0, x, { size: 54, min: 38, maxW: 700, lines: 1, fill: '#ffffff', hot: C.hot }); rect(bx, -t.w / 2 - 30, -t.size * .88, t.w + 60, t.size * 1.76, '#14173d', 24, { opacity: .88 }); put(q, 520, SUB_Y, 1, 0, 0); return { q, a: tm.phrases[k], b: k + 1 < ph.length ? tm.phrases[k + 1] : tm.end + .12 }; });
     return { g, i, s0, s1, dur, tick, title, subs };
   }); NOW = '';
@@ -41,7 +46,7 @@ window.build = async (o) => {
   licenseTag(root, clip.license_no);
   // ตัวการ์ตูน (Skill 4): ย้ายฉาก/คำบรรยาย/โลโก้ขึ้นแผ่นบน ตัวการ์ตูนจึงอยู่ใต้ตัวหนังสือและกราฟิกทุกชิ้น เหนือแค่ฉากหลัง
   { const top = document.getElementById('top'); top.replaceChildren(); for (let q = world; q;) { const nx = q.nextSibling; top.appendChild(q); q = nx; } }
-  if (o.avatar) { const A = o.avatar, sc = film.map((f, i) => ({ a: i ? f.s0 + MOVE / 2 : 0, b: i < n - 1 ? film[i + 1].s0 + MOVE / 2 : timing.dur + 1, av: A.scenes[i] }));
+  if (o.avatar) { const A = o.avatar, sc = film.map((f, i) => ({ a: i ? f.s0 + MOVE / 2 : 0, b: i < n - 1 ? film[i + 1].s0 + MOVE / 2 : timing.dur + 1, av: A.scenes[i] ?? null }));
     if (!(await avatarBuild({ poses: A.poses, scenes: sc, env: A.env, safe: clip.subtitles === false ? H : SUB_Y - 62, gl: document.getElementById('avgl'), m: document.getElementById('avm') }))) problem('เครื่องนี้วาดตัวการ์ตูนไม่ได้ (เบราว์เซอร์ปิดการวาดภาพ 3 มิติ) ให้ลองอัปเดต Microsoft Edge หรือเอาตัวการ์ตูนออก'); }
   else await avatarBuild({ scenes: [], gl: document.getElementById('avgl'), m: document.getElementById('avm') });
   // จัดที่ให้ตัวการ์ตูน: ภาพในฉากที่ซ้อนกับตัว ย่อแล้วย้ายไปฝั่งตรงข้าม (ฐานภาพยังวางบนถนนเดิม) · ภาพไม่ซ้อนอยู่แล้วไม่แตะ
@@ -63,8 +68,19 @@ window.build = async (o) => {
     if (!best) { room.push({ i, k: 0 }); return problem(`ฉาก ${i + 1}: ภาพในฉากนี้เต็มจอ ไม่มีที่ให้ตัวการ์ตูนยืนโดยไม่ทับ ให้เอาตัวการ์ตูนออกจากฉากนี้ หรือใช้ "size": "s" อีกฝั่ง`); }
     f.fit = best.fit; room.push({ i, k: best.k, kind: best.kind });
   });
-  FILM = { badge, endAt: clip.scenes[n - 1].scene === 'end' ? film[n - 1].s0 : Infinity, film, far, mid, world, road, clouds, dur: timing.dur, n }; window.render(0);
-  return { dur: timing.dur, problems: [...problems], sfx: pickSounds(plan, timing.dur, names), mids: film.map((f, i) => Math.max(f.s0, Math.min(timing.scenes[i].end - .05, f.s1 - MOVE - .02))), starts: film.map((f) => f.s0), room };
+  // ภาพนิ่ง: ไล่ดูทุกฉากทีละ 0.2 วิ ของในฉากต้องขยับ/ขึ้นใหม่/เปลี่ยน อย่างน้อยทุก STILL วิ (ผู้ใช้: ภาพนิ่งสนิทรับไม่ได้)
+  const still = []; world.removeAttribute('transform'); film.forEach((f, i) => {
+    if (!f.dur) return; f.g.setAttribute('display', ''); f.g.setAttribute('transform', f.fit ?? ''); const o0 = document.getElementById('top').getBoundingClientRect(), els = [...f.g.querySelectorAll('rect,circle,ellipse,path,image,text,line,polygon,polyline,use')];
+    const alpha = (e) => { let a = 1; for (let q = e; q && q !== f.g.parentNode; q = q.parentNode) { if (q.getAttribute?.('display') === 'none') return 0; a *= +(q.getAttribute?.('opacity') ?? 1) * +(q.style?.opacity || 1); } return a; };
+    const snap = () => els.map((e) => { const a = alpha(e); if (a < .05) return null; const r = e.getBoundingClientRect(); return [r.left - o0.left, r.top - o0.top, r.width, r.height, a, e.textContent, +(e.getAttribute('stroke-dashoffset') ?? 0)]; });
+    const moved = (A, B) => A.some((x, k) => { const y = B[k]; if (!x !== !y) return true; if (!x) return false; return Math.max(Math.abs(x[0] - y[0]), Math.abs(x[1] - y[1]), Math.abs(x[2] - y[2]), Math.abs(x[3] - y[3])) > 12 || Math.abs(x[4] - y[4]) > .25 || x[5] !== y[5] || Math.abs(x[6] - y[6]) > .1; });
+    const lo = i ? MOVE : 0, hi = f.dur - (i < n - 1 ? MOVE : 0); let ref = null, last = lo, worst = [0, 0];
+    try { for (let t = lo; t <= hi + 1e-6; t += .2) { f.tick(t); const s = snap(); if (!ref || moved(ref, s)) { if (t - last > worst[1] - worst[0]) worst = [last, t]; ref = s; last = t; } } } catch { return; }
+    if (hi - last > worst[1] - worst[0]) worst = [last, hi];
+    if (worst[1] - worst[0] > STILL + .1) { const nm = auto && i === n - 1 ? 'จอปิด' : `ฉาก ${i + 1}`; still.push({ i, a: f.s0 + worst[0], b: f.s0 + worst[1] }); problem(`${nm}: ภาพนิ่งไม่มีอะไรขยับ ${(worst[1] - worst[0]).toFixed(1)} วิ (วินาทีที่ ${(f.s0 + worst[0]).toFixed(1)}–${(f.s0 + worst[1]).toFixed(1)}) เกิน ${STILL} วิ ให้ของในฉากขึ้นทีละชิ้นตามวลีที่พูด (ตั้ง at ให้เร็วขึ้น/กระจายหลายวลี) หรือแยกเป็น 2 ฉาก`); }
+  });
+  FILM = { badge, endAt: SC[n - 1].scene === 'end' ? film[n - 1].s0 : Infinity, film, far, mid, world, road, clouds, dur: timing.dur, n }; window.render(0);
+  return { dur: timing.dur, problems: [...problems], sfx: pickSounds(plan, timing.dur, names), mids: film.map((f, i) => Math.max(f.s0, Math.min(timing.scenes[i].end - .05, f.s1 - MOVE - .02))), starts: film.map((f) => f.s0), room, still, auto };
 };
 window.render = (t) => {
   avatarRender(t);

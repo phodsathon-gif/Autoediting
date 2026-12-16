@@ -168,8 +168,9 @@ const SCENES = {
   },
   // ปิดคลิป: โลโก้ ชื่อ ช่องทาง ปุ่มชวน
   end(g, S, K) {
-    const c = G(g), lg = IMGS.__logo, ch = 300 + (S.name ? 90 : 0) + (S.contact?.length ?? 0) * 70 + (S.action ? 50 : 0); rect(c, -410, -ch / 2, 820, ch, C.surface, 48); let y = -ch / 2 + 130;
+    const c = G(g), lg = IMGS.__logo, ch = 300 + (S.text ? 90 : 0) + (S.name ? 90 : 0) + (S.contact?.length ?? 0) * 70 + (S.action ? 50 : 0); rect(c, -410, -ch / 2, 820, ch, C.surface, 48); let y = -ch / 2 + 130;
     if (lg) { const s = Math.min(420 / lg.w, 170 / lg.h); if (C === THEMES.dark) rect(c, (-lg.w * s) / 2 - 36, y - 93, lg.w * s + 72, lg.h * s + 56, '#ffffff', 28); el('image', { href: lg.url, x: (-lg.w * s) / 2, y: y - 65, width: lg.w * s, height: lg.h * s }, c); y += 190; } else { const q = G(c, { transform: `translate(0 ${y + 110}) scale(.42)` }); ART.shield.draw(q); y += 190; }
+    if (S.text) { textBox(c, 0, y, S.text, { size: 56, maxW: 740, lines: 1, w: 700 }); y += 90; }
     if (S.name) { textBox(c, 0, y, S.name, { size: 60, maxW: 740, lines: 1 }); y += 90; }
     for (const s of arr(S.contact ?? [], 'contact', 0, 3)) { textBox(c, 0, y, s, { size: 44, maxW: 740, lines: 1, fill: C.muted, w: 600 }); y += 70; }
     const t1 = K.T(S.at ?? 1), b = S.action && pill(g, CX, MID, S.action, { size: 54, maxW: 780, padX: 56, fill: C.primary, ink: C.onPrimary }); K.sfx('move', .05); if (b) K.sfx('call', t1);

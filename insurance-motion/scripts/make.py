@@ -137,7 +137,7 @@ def mix_audio(d, clip, info, timing, out):
 
 
 def sound_plan(clip, info):
-    if clip.get('sfx', True): print('เสียงประกอบ: ' + (' · '.join(f'{c["t"]:.1f} วิ {c["kind"]} (ฉาก {c["scene"] + 1})' for c in info['sfx']) or 'ไม่มี'))
+    if clip.get('sfx', True): print('เสียงประกอบ: ' + (' · '.join(f'{c["t"]:.1f} วิ {c["kind"]} (' + ('จอปิด' if c['scene'] >= len(clip['scenes']) else f'ฉาก {c["scene"] + 1}') + ')' for c in info['sfx']) or 'ไม่มี'))
 
 
 def check(info):

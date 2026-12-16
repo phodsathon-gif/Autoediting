@@ -206,6 +206,85 @@ def raw_heard(words, span):
     return ''.join(w for w, a, b in words if (a + b) / 2 >= span[0] - 0.1 and (a + b) / 2 <= span[1] + 0.1).strip()
 
 
+def raw_part(r, k0, k1):
+    """ตัวอักษร k0..k1 ของข้อความที่ norm แล้ว → ข้อความเดิมช่วงนั้น (มีวรรณยุกต์ครบ)"""
+    nk = [len(norm(r[:i])) for i in range(len(r) + 1)]
+    i0 = next((i for i in range(len(r)) if nk[i + 1] > k0), len(r)); i1 = next((i for i in range(i0, len(r) + 1) if nk[i] >= k1), len(r))
+    num = lambda c: re.match(r'[0-9๐-๙,.%]', c)
+    while 0 < i0 < len(r) and (re.match('[ะ-ฺ็-๎]', r[i0]) or num(r[i0]) and num(r[i0 - 1])): i0 -= 1      # ไม่ตัดกลางตัวเลข/สระ
+    while i1 < len(r) and (re.match('[ะ-ฺ็-๎]', r[i1]) or i1 and num(r[i1]) and num(r[i1 - 1])): i1 += 1
+    want = norm(r)[k0:k1]
+    while want not in norm(r[i0:i1]) and (i0 > 0 or i1 < len(r)): i0, i1 = max(0, i0 - 1), min(len(r), i1 + 1)      # ตัวเลข/ไม้ยมกแปลงเป็นคำอ่านแล้วยาวขึ้น
+    m = re.match(r'\s*ๆ', r[i1:])
+    if m and r[i0:i1].strip() and not r[i0:i1].rstrip().endswith('ๆ'): i1 += m.end()
+    return r[i0:i1].strip()
+
+
+DEP, LEAD, TOP = set('ะาำิีึืุูั็'), set('เแโใไ'), set('ิีึืุูั็')
+
+
+def cutpen(x, st, en):
+    """ช่วง x[st:en] ตัดกลางพยางค์ไหม (สระหลัง/สระบนล่างต้องติดพยัญชนะหน้า · สระหน้าต้องติดพยัญชนะหลัง)"""
+    con = lambda c: 'ก' <= c <= 'ฮ'
+    return ((x[st] in DEP) + (st > 0 and (x[st - 1] in LEAD or x[st - 1] in TOP)) + (en < len(x) and x[en] in DEP) + (x[en - 1] in LEAD)
+            + (en < len(x) and x[en - 1] in TOP and con(x[en]))) if en > st else 9      # สระบน + พยัญชนะ = ตัวสะกด ห้ามแยก
+
+
+def slips(s, T, t0, t1, a, b, pos, loud=None):
+    """ในช่วงที่เลือกของฉาก: (1) คำที่พูดเกิน/พูดผิดแล้วพูดใหม่ = ตัวที่ได้ยินเกินมาล้วน ๆ ≥3 ตัว ระหว่างตัวที่ตรงสคริปต์ติดกัน
+    → [(ตัวแรก, ตัวท้าย+1)] เลื่อนไปทางซ้ายถ้าซ้ำกับคำก่อนหน้า (เก็บรอบหลัง) และแก้ pos ให้ชี้รอบหลัง
+    (2) คำในสคริปต์ที่ไม่ได้ยินเลย ≥2 ตัว ทั้งที่ตัวก่อน/หลังได้ยินติดกัน → [(k0, k1)]"""
+    pos = list(pos); inv = {j: k for k, j in enumerate(pos) if j is not None}; extra = []; j = a
+    while j < b:
+        if j in inv: j += 1; continue
+        g0 = j
+        while j < b and j not in inv: j += 1
+        g1 = j
+        if g1 - g0 < 3 or g0 - 1 not in inv or g1 not in inv or inv[g1] != inv[g0 - 1] + 1: continue
+        # ช่วงที่ตัดเลื่อนซ้ายได้เมื่อตัวที่ข้ามซ้ำกัน: เลือกจุดที่ (1) ไม่ตัดกลางพยางค์ (2) ท่อนที่ตัดขึ้นต้นเหมือนรอบที่พูดใหม่ (3) เสียงเบาสุด (4) ตัดรอบแรก เก็บรอบหลัง
+        c0, d = g0, 0
+        while c0 - 1 - d in inv and T[c0 - 1 - d] == T[g1 - 1 - d] and (c0 - 2 - d in inv and inv[c0 - 2 - d] == inv[c0 - 1 - d] - 1 or c0 - 2 - d < a): d += 1
+        r = 0      # เลื่อนขวาได้ด้วย
+        while g1 + r + 1 < b and g1 + r in inv and g1 + r + 1 in inv and inv[g1 + r + 1] == inv[g1 + r] + 1 and T[g0 + r] == T[g1 + r]: r += 1
+        L = g1 - g0
+        def score(z):
+            st, en = g0 - z, g1 - z; same = next((u for u in range(min(L, len(T) - en)) if T[st + u] != T[en + u]), min(L, len(T) - en))      # รอบที่พูดใหม่ขึ้นต้นเหมือนท่อนที่ตัด
+            return (cutpen(T, st, en), -same, round(loud(t0[st]) / 3) if loud else 0, -z)
+        z = min(range(-r, d + 1), key=score)
+        for _ in range(z):
+            k = inv.pop(g0 - 1); pos[k] = g1 - 1; inv[g1 - 1] = k; g0 -= 1; g1 -= 1
+        for _ in range(-z):
+            k = inv.pop(g1); pos[k] = g0; inv[g0] = k; g0 += 1; g1 += 1
+        if t1[g1 - 1] - t0[g0] >= 0.25: extra.append((g0, g1))
+    miss, k = [], 0
+    while k < len(s):
+        if pos[k] is not None: k += 1; continue
+        k0 = k
+        while k < len(s) and pos[k] is None: k += 1
+        # ตัวรอบข้าง 3 ตัวต้องได้ยินตรงเป๊ะ (ถ้ารอบข้างเพี้ยนด้วย = ตัวฟังได้ยินผิด ไม่ใช่ไม่ได้พูด)
+        exact = lambda z: 0 <= z < len(s) and pos[z] is not None and T[pos[z]] == s[z]
+        if k - k0 >= 2 and k0 >= 3 and k + 3 <= len(s) and pos[k] == pos[k0 - 1] + 1 and all(map(exact, (*range(k0 - 3, k0), *range(k, k + 3)))):
+            # ตัวที่หายเลื่อนได้ถ้าตัวหัว/ท้ายเหมือนกัน (เช่น ง ของ "หนึ่ง" กับ "ครอง") เลือกช่วงที่ไม่ตัดกลางพยางค์
+            c = [(k0, k)]
+            while c[-1][0] > 1 and s[c[-1][0] - 1] == s[c[-1][1] - 1]: c.append((c[-1][0] - 1, c[-1][1] - 1))
+            x = (k0, k)
+            while x[1] < len(s) - 1 and s[x[0]] == s[x[1]]: x = (x[0] + 1, x[1] + 1); c.append(x)
+            miss.append(min(c, key=lambda q: (cutpen(s, *q), abs(q[0] - k0))))
+    return extra, miss, pos
+
+
+def unused(words, kept, db, thr):
+    """คำที่ได้ยินแต่ไม่ได้อยู่ในเสียงที่ใช้ แบ่งตามช่วงหยุดพูด → [(ข้อความ, เริ่ม, จบ)]"""
+    sil = silences(db, thr, .3); out = []
+    for w, a, b in words:
+        m = (a + b) / 2
+        if any(x <= m <= y for x, y in kept): continue
+        k = sum(1 for x, y in sil if (x + y) / 2 < m)
+        if out and out[-1][0] == k: out[-1][1] += w; out[-1][3] = b
+        else: out.append([k, w, a, b])
+    return [(x.strip(), a, b) for _, x, a, b in out if len(norm(x)) > 2 or b - a > .5]      # เศษหัวคำ 1–2 ตัว = ตัวฟังลากต้นคำเกินมา
+
+
 def tame(v, top=0.6):
     """หรี่เฉพาะจังหวะที่ยอดเสียงสูงเกิน โดยเริ่มหรี่ก่อนถึงยอด รูปคลื่นไม่ถูกบี้ เสียงจึงไม่แตก"""
     B = 48; n = math.ceil(len(v) / B); pk = np.abs(np.pad(v, (0, n * B - len(v)))).reshape(n, B).max(1)
@@ -262,13 +341,24 @@ def main():
         else: s = max(lo, begin(t0[a], sil, db, lo, t1[min(a + 3, b - 1)] + 0.3) - 0.04)
         e, ended = finish(t1[b - 1], sil, db, s + 0.2, nx, nh)
         spans.append((s, min(dur, max(e, s + 0.2) + (0.06 if ended else 0)))); joined.append(not ended and i + 1 < len(got))
+    kept_all, rates = [], []
     for i, ((a, b, sim, p), (s, e)) in enumerate(zip(got, spans)):
-        # ช่วงที่เก็บ = ทั้งประโยค ลบเงียบนานให้เหลือ KEEP
+        # คำที่พูดผิดแล้วพูดใหม่/พูดเกินในฉาก = ตัดทิ้ง เก็บรอบหลัง · คำในสคริปต์ที่ไม่ได้พูด = เตือนให้แก้ซับ
+        extra, miss, p = slips(S[i], T, t0, t1, a, b, p, lambda t: float(db[max(0, int((t - .04) / HOP)):int((t + .04) / HOP) + 1].min()) if len(db) else 0); cuts = []
+        for g0, g1 in extra:
+            x = max(s, quiet(t0[g0], db, 0.08)); y = t1[g1 - 1]; stop = t0[g1] - 0.02 if g1 < len(T) else e      # ห้ามเลยคำแรกของรอบที่พูดใหม่
+            nxt = [v for u, v in sil if y - 0.1 <= u <= y + 0.45 and v - KEEP / 2 <= stop]
+            y = min(stop, nxt[0] - KEEP / 2 if nxt else quiet(y, db, 0.08))
+            if y - x > 0.15: cuts.append((x, min(e, y), g0, g1))
+        # ช่วงที่เก็บ = ทั้งประโยค ลบเงียบนานให้เหลือ KEEP แล้วเว้นช่วงที่ตัดทิ้ง
         keep, cur = [], s
         for x, y in sil:
             if x > s + 0.05 and y < e - 0.05 and y - x > DEAD:
                 keep.append((cur, x + KEEP / 2)); cur = y - KEEP / 2
         keep.append((cur, e)); st = pos
+        for x, y, _, _ in cuts:
+            keep = [q for u, v in keep for q in ((u, min(v, x)), (max(u, y), v)) if q[1] - q[0] > 0.03]
+        kept_all += keep; rates.append(len(S[i]) / max(0.3, sum(v - u for u, v in keep)))
         mp = []
         for x, y in keep:
             seg = a48[int(x * SR):int(y * SR)].copy(); f = min(384, len(seg) // 2)
@@ -290,10 +380,17 @@ def main():
             t = begin(t, sil, db, s, e)
             starts.append(max(starts[-1] + 0.15, to_new(t)))
         en = pos
+        r = s_raw(clip['scenes'][i], P[i]); warn = doubts(r, S[i], T, p, T[a:b], sim, joined[i])
+        warn += [f'สคริปต์มี "{raw_part(r, k0, k1)}" แต่ไม่ได้ยินในเสียง ถ้าไม่ได้พูดจริง ให้ลบออกจาก say (ซับต้องตรงกับเสียง) แล้วรัน voice.py ใหม่' for k0, k1 in miss]
         scenes.append({'start': round(st, 3), 'end': round(en, 3), 'phrases': [round(x, 3) for x in starts], 'match': round(sim, 2),
-                       'from': [round(s, 2), round(e, 2)], 'heard': T[a:b],
-                       'warn': doubts(s_raw(clip['scenes'][i], P[i]), S[i], T, p, T[a:b], sim, joined[i])})
+                       'from': [round(s, 2), round(e, 2)], 'heard': T[a:b], 'warn': warn,
+                       'cut': [[''.join(w for w, u, v in words if x <= (u + v) / 2 <= y).strip() or T[g0:g1], round(x, 2), round(y, 2)] for x, y, g0, g1 in cuts]})
         push(np.zeros(int(SR * (GAP if i < len(got) - 1 else 0.3)), np.float32))
+    # พูดยืด/ช้ากว่าฉากอื่นชัดเจน (นับตัวอักษรต่อวินาทีหลังตัดช่วงเงียบ)
+    md = float(np.median(rates))
+    for sc, rt, x in zip(scenes, rates, S):
+        if len(x) >= 12 and rt < 0.75 * md: sc['warn'].append(f'พูดช้า/ยืดกว่าฉากอื่นชัดเจน ({rt / md * 100:.0f}% ของความเร็วปกติในคลิปนี้) ให้ผู้ใช้ฟังว่าต้องอัดฉากนี้ใหม่ไหม')
+    dropped = unused(words, kept_all, db, thr)
     v = np.concatenate(out)
     # ระดับเสียงแต่ละฉากเท่ากัน
     for sc in scenes:
@@ -302,13 +399,17 @@ def main():
     v = tame(v)
     with wave.open(os.path.join(d, '_work', 'voice.wav'), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(v, -1, 1) * 32767).astype('<i2').tobytes())
-    json.dump({'voice': True, 'key': key[:-1], 'say': [[s['say'], s.get('read')] for s in clip['scenes']], 'scenes': scenes, 'dur': round(len(v) / SR, 3)},
+    json.dump({'voice': True, 'key': key[:-1], 'say': [[s['say'], s.get('read')] for s in clip['scenes']], 'scenes': scenes, 'dropped': [[x, round(a, 2), round(b, 2)] for x, a, b in dropped], 'dur': round(len(v) / SR, 3)},
               open(os.path.join(d, '_work', 'timing.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'เสียงเดิม {dur - 0.8 * len(files):.1f} วิ → หลังตัด {len(v) / SR:.1f} วิ')
     for i, sc in enumerate(scenes):
         print(f'ฉาก {i + 1}: {sc["start"]:.1f}–{sc["end"]:.1f} วิ ตรง {sc["match"] * 100:.0f}% (จากไฟล์วินาที {sc["from"][0]}–{sc["from"][1]})')
         print('   สคริปต์: ' + s_raw(clip['scenes'][i], P[i])); print('   ได้ยิน:  ' + raw_heard(words, sc['from']))
+        for x, a, b in sc['cut']: print(f'   ✂ ตัดคำที่พูดผิด/พูดซ้ำในฉากนี้ทิ้ง: "{x}" (วินาที {a:.1f}–{b:.1f} ในไฟล์เสียง) เก็บรอบที่พูดใหม่ ถ้าคำนี้ต้องอยู่ ให้ใส่ใน say')
         for w in sc['warn']: print('   ⚠ ' + w)
+    if dropped:
+        print('\nคำพูดที่ตัดทิ้ง (ไม่ได้ใช้ในวิดีโอ · วินาทีในไฟล์เสียง' + ('' if len(files) == 1 else 'ที่ต่อกันทุกไฟล์ เว้นไฟล์ละ 0.8 วิ') + '):')
+        print('\n'.join(f'  {a:6.1f}–{b:5.1f}  {x}' for x, a, b in dropped))
 
 
 if __name__ == '__main__':
