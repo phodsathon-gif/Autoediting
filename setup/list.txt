@@ -1,7 +1,7 @@
 1087 humanizer/LICENSE
 14022 humanizer/README.md
 34132 humanizer/SKILL.md
-6819 insurance-avatar/SKILL.md
+6918 insurance-avatar/SKILL.md
 23886 insurance-daily/SKILL.md
 10347 insurance-daily/references/clip.md
 43316 insurance-daily/scripts/daily.py
@@ -15,10 +15,10 @@
 16546 insurance-motion/scripts/make.py
 4245 insurance-motion/scripts/start.py
 6188 insurance-pictures/SKILL.md
-15566 insurance-shared/avatar.md
+15665 insurance-shared/avatar.md
 5234 insurance-shared/memory.md
 5136 insurance-shared/mix.md
-12430 insurance-shared/pictures.md
+13350 insurance-shared/pictures.md
 10424 insurance-shared/script-review.md
 7905 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
@@ -43,9 +43,9 @@
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
-18640 insurance-shared/scripts/pictures.py
+19987 insurance-shared/scripts/pictures.py
 91 insurance-shared/scripts/requirements.txt
-1715 insurance-shared/scripts/show.py
+2078 insurance-shared/scripts/show.py
 37465 insurance-shared/scripts/sounds.py
 17575 insurance-shared/scripts/talk.py
 20036 insurance-shared/scripts/voice.py
@@ -158,7 +158,7 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-24713 insurance-start/SKILL.md
+25590 insurance-start/SKILL.md
 20467 insurance-talk/SKILL.md
 11521 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py

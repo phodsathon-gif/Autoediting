@@ -5,7 +5,7 @@ python pictures.py show <คลิป>                    เปิดหน้�
 python pictures.py pick <คลิป> <ฉาก> <เลขภาพ>               ภาพที่ผู้ใช้เลือก → โฟลเดอร์ ภาพ (ชื่อ ฉาก<N>.jpg) + จดที่มา
 python pictures.py add <คลิป> "<ไฟล์หรือลิงก์ภาพ>" [ชื่อ]   ภาพที่ผู้ใช้หามาเอง → โฟลเดอร์ ภาพ + จดที่มา
 โหลดภาพมาเก็บในเครื่อง ไม่ดึงจากเว็บตอนทำวิดีโอ"""
-import sys, os, json, re, shutil, html, datetime, http.client, urllib.request, urllib.parse, urllib.error
+import sys, os, json, re, shutil, html, datetime, base64, subprocess, http.client, urllib.request, urllib.parse, urllib.error
 for _s in (sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding='utf-8')
     except (AttributeError, ValueError): pass
@@ -61,13 +61,35 @@ def says(d):
     except (OSError, ValueError, AttributeError): return []
 
 
+def ffmpeg():
+    try:
+        import imageio_ffmpeg; return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception: return shutil.which('ffmpeg')
+
+
+def thumb(f, rel):
+    """ภาพย่อฝังในหน้า (data:) หน้าเลือกภาพจึงเห็นภาพแม้เปิดในช่องดูไฟล์ของแอปที่ไม่โหลดไฟล์ข้าง ๆ (ผู้ใช้เจอ 16 ธ.ค.)"""
+    ff = ffmpeg()
+    if ff and os.path.isfile(f):
+        try:
+            r = subprocess.run([ff, '-v', 'error', '-i', f, '-vf', 'scale=640:-2', '-frames:v', '1', '-q:v', '5', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'], capture_output=True, timeout=60)
+            if r.returncode == 0 and r.stdout[:3] == b'\xff\xd8\xff': return 'data:image/jpeg;base64,' + base64.b64encode(r.stdout).decode()
+        except (OSError, subprocess.SubprocessError): pass
+    try:
+        if os.path.getsize(f) <= 10 * 1024 * 1024:
+            mime = {'.jpg': 'jpeg', '.png': 'png', '.webp': 'webp'}.get(os.path.splitext(f)[1].lower(), 'jpeg')
+            return f'data:image/{mime};base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+    except OSError: pass
+    return urllib.parse.quote(rel)
+
+
 def page(d):
     w = os.path.join(d, '_work', 'ค้นภาพ'); sy = says(d); rows = ''
     for f in sorted((f for f in os.listdir(w) if re.fullmatch(r'ฉาก(\d+)\.json', f)), key=lambda f: int(re.sub(r'\D', '', f))):
         n = int(re.sub(r'\D', '', f))
         try: cs = json.load(open(os.path.join(w, f), encoding='utf-8')); assert isinstance(cs, dict)
         except (OSError, ValueError, AssertionError): continue
-        cards = ''.join(f'<figure data-s="{n}" data-k="{k + 1}" tabindex="0"><b>{k + 1}</b><i>✓ เลือกแล้ว</i><img src="_work/ค้นภาพ/{html.escape(urllib.parse.quote(txt(c.get("file"))))}"><figcaption>{html.escape(txt(c.get("site")))} · {html.escape(txt(c.get("license")))} · {html.escape(txt(c.get("by")))}</figcaption></figure>' for k, c in enumerate(cs.get('options', [])) if isinstance(c, dict))
+        cards = ''.join(f'<figure data-s="{n}" data-k="{k + 1}" tabindex="0"><b>{k + 1}</b><i>✓ เลือกแล้ว</i><img src="{html.escape(thumb(os.path.join(w, os.path.basename(txt(c.get("file")))), "_work/ค้นภาพ/" + txt(c.get("file"))))}"><figcaption>{html.escape(txt(c.get("site")))} · {html.escape(txt(c.get("license")))} · {html.escape(txt(c.get("by")))}</figcaption></figure>' for k, c in enumerate(cs.get('options', [])) if isinstance(c, dict))
         say = html.escape(re.sub(r'[*|]', ' ', sy[n - 1]) if n <= len(sy) else '')
         rows += f'<section><h2>ฉาก {n}</h2><p class="say">{say}</p><p class="q">ค้นว่า: {html.escape(txt(cs.get("q")))}</p><div class="row">{cards}<figure class="none" data-s="{n}" data-k="หาใหม่" tabindex="0"><i>✓ เลือกแล้ว</i><span>ไม่ชอบสักภาพ<br>ให้หาใหม่</span></figure></div></section>'
     css = 'body{font-family:Tahoma,sans-serif;background:#f3f5fb;margin:0;color:#1b2340}header{background:#1f4fa3;color:#fff;padding:18px 28px}h1{margin:0;font-size:26px}header p{margin:6px 0 0}section{background:#fff;margin:18px 28px;padding:16px 20px;border-radius:14px}h2{color:#f08a24;margin:0}.say{font-size:18px;margin:6px 0}.q{color:#778;margin:0 0 10px;font-size:13px}.row{display:flex;gap:14px;flex-wrap:wrap}figure{margin:0;width:260px;position:relative}figure img{width:260px;height:180px;object-fit:cover;border-radius:10px;display:block}figure b{position:absolute;left:8px;top:8px;background:#f08a24;color:#fff;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:22px}figcaption{font-size:12px;color:#667;margin-top:4px}figure{cursor:pointer;border:5px solid transparent;border-radius:14px;padding:3px}figure:hover{border-color:#f6c08a}figure.on{border-color:#f08a24;background:#fff3e6}figure i{display:none;position:absolute;right:10px;top:10px;background:#1f4fa3;color:#fff;font-style:normal;padding:4px 10px;border-radius:20px;font-size:15px}figure.on i{display:block}figure.none{width:170px;display:grid;place-items:center;background:#eef1f8;min-height:180px;text-align:center;font-size:17px;color:#445}body{padding-bottom:220px}#bar{position:fixed;left:0;right:0;bottom:0;background:#1b2340;color:#fff;padding:14px 28px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:18px}#ans{flex:1;min-width:200px}#copy{font-size:22px;padding:14px 28px;border:0;border-radius:12px;background:#f08a24;color:#fff;cursor:pointer;font-family:inherit}#copy:disabled{background:#667;cursor:default}'
