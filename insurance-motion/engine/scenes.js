@@ -10,6 +10,7 @@ const checkAt = (o, n) => { if (o && typeof o === 'object') for (const [k, v] of
 // จังหวะของรายการ n ชิ้น: ระบุ at เองได้ ไม่งั้นชิ้นสุดท้ายตรงกับวลีสุดท้ายย้อนขึ้นมา
 const beats = (n, K, list) => Array.from({ length: n }, (_, i) => (list?.[i]?.at != null ? K.T(list[i].at) : K.at.length >= n ? K.at[K.at.length - n + i] : 0.35 + (i * Math.max(1, K.dur - 1.3)) / n));
 
+let PHOTO_ID = 0;
 const SCENES = {
   // ภาพใหญ่ชิ้นเดียว + ป้าย + เครื่องหมาย
   show(g, S, K) {
@@ -23,6 +24,21 @@ const SCENES = {
       if (drive) { const x = lerp(-420, a.x, eo(prog(t, .1, 1.1))); put(a.g, x, GROUND); a.tick(t, x); } else { a.pop(t, .15, .6); a.tick(t, 0); }
       if (b) { b.pop(t, tb); b.tick(t); }
       l && l.pop(t, tl); m && put(m, mx, my, back(prog(t, tm, .45)) * (1.15 + .04 * Math.sin(t * 5)), 0, prog(t, tm, .1));
+    };
+  },
+  // รูปจริง (Skill 5 / รูปของผู้ใช้) ครึ่งจอในกรอบมุมมน ซูมเข้าช้า ๆ + ป้าย + เครื่องหมาย (Skill 6 ผู้ใช้สั่ง 16 ธ.ค.) · fit "contain" = เห็นครบทั้งรูป (เอกสาร ภาพหน้าจอ)
+  photo(g, S, K) {
+    need(S, ['image']); const im = IMGS[S.image]; if (!im) { if (S.image) problem(`${NOW}: ไม่พบรูป "${S.image}" ในโฟลเดอร์ ภาพ`); return () => {}; }
+    if (S.fit != null && S.fit !== 'cover' && S.fit !== 'contain') problem(`${NOW}: "fit" ใช้ได้: cover (เต็มกรอบ) หรือ contain (เห็นครบทั้งรูป)`);
+    const top = S.title ? 470 : 300, bot = GROUND - 40, BW = 960, BH = bot - top, cy = (top + bot) / 2, id = `photo${++PHOTO_ID}`, contain = S.fit === 'contain';
+    const card = G(g); rect(card, -BW / 2 - 12, -BH / 2 - 12, BW + 24, BH + 24, C.surface, 46); const cp = el('clipPath', { id }, card); rect(cp, -BW / 2, -BH / 2, BW, BH, '#000', 34);
+    const box = G(card, { 'clip-path': `url(#${id})` }); if (contain) rect(box, -BW / 2, -BH / 2, BW, BH, C === THEMES.dark ? C.border : C.soft);
+    const k = Math.min((BW - 40) / im.w, (BH - 40) / im.h), w = contain ? im.w * k : BW, h = contain ? im.h * k : BH, zoom = G(box); el('image', { href: im.url, x: -w / 2, y: -h / 2, width: w, height: h, preserveAspectRatio: contain ? 'none' : 'xMidYMid slice' }, zoom);      // เต็มกรอบด้วย slice ขนาดที่วัดได้ = กรอบพอดี (ตัวการ์ตูนหาที่ยืนถูก)
+    const tl = K.T(S.labelAt ?? 1), l = S.label && pill(g, CX, bot - 70, S.label, { size: 50, maxW: 820 }); if (l) K.sfx('pop', tl);
+    const tm = K.T(S.markAt ?? K.at.length - 1), m = S.mark && mark(g, S.mark); if (m) K.sfx(S.mark, tm); K.sfx('pop', .15);
+    return (t) => {
+      put(card, CX, cy, .9 + .1 * eo(prog(t, .1, .5)), 0, prog(t, .1, .25)); if (!contain) put(zoom, 0, 0, 1 + .07 * prog(t, .1, Math.max(1, K.dur)));
+      l && l.pop(t, tl); m && put(m, CX + BW / 2 - 70, top + 70, back(prog(t, tm, .45)) * (1.15 + .04 * Math.sin(t * 5)), 0, prog(t, tm, .1));
     };
   },
   // รถวิ่งมาชน: hit = car2 | tree | pole | motorcycle

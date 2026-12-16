@@ -25,7 +25,7 @@ window.build = async (o) => {
     const fn = SCENES[S.scene], before = problems.length; let tick = () => {}; late = false; if (!fn) problem(`${NOW}: ไม่รู้จักชนิดฉาก "${S.scene}" ใช้ได้: ${Object.keys(SCENES).join(', ')}`); else {
       checkAt(S, at.length);
       // ลองวาดตลอดฉากก่อน: ข้อมูลผิดต้องขึ้นเป็นข้อความที่แก้ตามได้ ไม่ใช่ภาพหายเงียบ ๆ
-      try { tick = fn(g, S, K); for (let q = 0; q <= 8; q++) tick(dur * q / 8); if (/NaN|\[object|undefined/.test(g.outerHTML)) problem(`${NOW}: ข้อมูลบางช่องผิดชนิด ทำให้ภาพไม่ขึ้น`); } catch (e) { if (problems.length === before) problem(`${NOW}: วาดไม่ได้ ข้อมูลฉากไม่ครบหรือผิดชนิด (${e.message})`); }
+      try { tick = fn(g, S, K); for (let q = 0; q <= 8; q++) tick(dur * q / 8); if (/NaN|\[object|undefined/.test(g.outerHTML.replace(/href="[^"]*"/g, ""))) problem(`${NOW}: ข้อมูลบางช่องผิดชนิด ทำให้ภาพไม่ขึ้น`); } catch (e) { if (problems.length === before) problem(`${NOW}: วาดไม่ได้ ข้อมูลฉากไม่ครบหรือผิดชนิด (${e.message})`); }
       if (late && problems.length === before) problem(`${NOW}: ของในฉากขึ้นไม่ทันก่อนจบฉาก ให้ลดจำนวน หรือให้ขึ้นเร็วขึ้น (at น้อยลง)`);
       if (problems.length > before) tick = () => {};
     }

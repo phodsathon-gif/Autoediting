@@ -108,9 +108,15 @@ def check_clip(d, c, final=False):
             if ph is not None: say_error(f'{n} ใส่ได้อย่างเดียว "phone" (การ์ดเด้ง) หรือ "screen" (ภาพมือถือ) ขึ้นที่เดียวกันจะทับกัน')
         pc = s.get('pic')      # ภาพประกอบครึ่งบน (Skill 5 / ภาพของผู้ใช้) ผู้ใช้สั่ง 16 ธ.ค.
         if pc is not None:
-            if not isinstance(pc, dict) or pc.get('type') != 'photo' or set(pc) - {'type', 'image', 'fit'} or not isinstance(pc.get('image'), str) or pc.get('fit', 'cover') not in ('cover', 'contain'): say_error(f'{n} "pic" ต้องเป็น {{"type": "photo", "image": "ชื่อไฟล์ในโฟลเดอร์ ภาพ"}} (เอกสาร/ภาพหน้าจอ ใส่ "fit": "contain")')
-            if re.search(r'[\\/]', pc['image']) or not pc['image'].lower().endswith(('.png', '.jpg', '.jpeg', '.webp')): say_error(f'{n} "pic" ต้องเป็นชื่อไฟล์ภาพ (png jpg webp) ในโฟลเดอร์ ภาพ ไม่ใส่ชื่อโฟลเดอร์')
-            if not os.path.isfile(os.path.join(d, 'ภาพ', pc['image'])): say_error(f'{n} ไม่พบรูป "{pc["image"]}" ในโฟลเดอร์ ภาพ')
+            ANIM = ('show', 'crash', 'number', 'bars', 'list', 'split', 'custom')      # Skill 6: ภาพเคลื่อนไหวครึ่งบนแบบคลิปพูดหน้ากล้อง (ผู้ใช้สั่ง 16 ธ.ค.) ช่องย่อยให้ตัวตัดต่อส่วนกลางตรวจ
+            if not isinstance(pc, dict) or pc.get('type') not in ('photo',) + ANIM: say_error(f'{n} "pic" ต้องเป็นรูปจริง {{"type": "photo", "image": "ชื่อไฟล์ในโฟลเดอร์ ภาพ"}} หรือภาพเคลื่อนไหวแบบคลิปพูดหน้ากล้อง ("type": {" / ".join(ANIM)})')
+            if pc['type'] == 'photo':
+                if set(pc) - {'type', 'image', 'fit'} or not isinstance(pc.get('image'), str) or pc.get('fit', 'cover') not in ('cover', 'contain'): say_error(f'{n} "pic" รูปจริงต้องเป็น {{"type": "photo", "image": "ชื่อไฟล์ในโฟลเดอร์ ภาพ"}} (เอกสาร/ภาพหน้าจอ ใส่ "fit": "contain")')
+                if re.search(r'[\\/]', pc['image']) or not pc['image'].lower().endswith(('.png', '.jpg', '.jpeg', '.webp')): say_error(f'{n} "pic" ต้องเป็นชื่อไฟล์ภาพ (png jpg webp) ในโฟลเดอร์ ภาพ ไม่ใส่ชื่อโฟลเดอร์')
+                if not os.path.isfile(os.path.join(d, 'ภาพ', pc['image'])): say_error(f'{n} ไม่พบรูป "{pc["image"]}" ในโฟลเดอร์ ภาพ')
+            elif pc['type'] == 'custom':
+                if not isinstance(pc.get('svg'), str) or re.search(r'[\\/]', pc['svg']) or not pc['svg'].lower().endswith('.svg'): say_error(f'{n} "pic" แบบ custom ต้องมี "svg": "ชื่อไฟล์.svg" ในโฟลเดอร์ ภาพ')
+                if not os.path.isfile(os.path.join(d, 'ภาพ', pc['svg'])): say_error(f'{n} ไม่พบไฟล์ "{pc["svg"]}" ในโฟลเดอร์ ภาพ')
             if ph is not None or sc is not None: say_error(f'{n} มีภาพประกอบครึ่งบนแล้ว ใส่ "phone" หรือ "screen" ไม่ได้ (ขึ้นที่เดียวกันจะทับกัน)')
 
     sc = [(i, s) for i, s in enumerate(c['scenes']) if isinstance(s, dict) and s.get('screen') is not None]      # ภาพมือถือสูงถึงเหนือซับ ซับต้องบรรทัดเดียว ตัวปกติ (ผู้ใช้สั่ง 15 ธ.ค. ภาพห้ามทับตัวอักษร)

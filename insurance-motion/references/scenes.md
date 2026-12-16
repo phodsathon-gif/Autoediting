@@ -28,6 +28,7 @@
 
 | ต้องการอธิบาย | scene | ช่องที่ใส่ (* = ต้องมี) |
 |---|---|---|
+| รูปจริงของเหตุการณ์/สถานที่ ครึ่งจอ (Skill 6) | `photo` | `image`* ชื่อรูปในโฟลเดอร์ `ภาพ` · `fit`: `contain` = เห็นครบทั้งรูป (เอกสาร ภาพหน้าจอ) · `label` `mark` · จังหวะ `labelAt` `markAt` · ป้ายขึ้นที่ขอบล่างของรูป ระวังทับจุดสำคัญ · หารูปตาม `<SHARED>\pictures.md` เลือกฉากตาม `<SHARED>\mix.md` |
 | ของหรือคนหนึ่งอย่าง | `show` | `art`* `art2` `label` `mark` · จังหวะ `art2At` `labelAt` `markAt` |
 | รถชน | `crash` | `hit`: car2, motorcycle, tree, pole · `at` ตอนชน · `label` `labelAt` |
 | สองทางต่างกันยังไง | `compare` | `left`* `right`*: {`art`*, `label`*, `note`, `mark`, `at`} |
