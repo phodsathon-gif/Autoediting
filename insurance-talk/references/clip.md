@@ -69,7 +69,7 @@
 
 ### ชื่อภาพ (`art`)
 
-รถและถนน: car (น้ำเงิน รถเรา) car2 (ส้ม รถเขา) carcrash motorcycle ambulance tree pole key license · คน: man woman agent doctor worried elder family · บ้านและภัย: house building fire flood umbrella · สุขภาพ: hospital bed heart · เงินและเอกสาร: policy shield money coins wallet phone calendar magnifier · หรือชื่อไฟล์รูปพื้นใสในโฟลเดอร์ `ภาพ`
+รถและถนน: car (น้ำเงิน รถเรา) car2 (ส้ม รถเขา) carcrash cartire (ยางแบน) carsmoke (ควันขึ้นจากเครื่อง) carfire (ไฟไหม้) motorcycle ambulance tree pole key license · คน: man woman agent doctor worried elder family · บ้านและภัย: house building fire flood umbrella · สุขภาพ: hospital bed heart · เงินและเอกสาร: policy shield money coins wallet phone calendar magnifier · หรือชื่อไฟล์รูปพื้นใสในโฟลเดอร์ `ภาพ`
 
 ## เสียงประกอบ (`sound`)
 

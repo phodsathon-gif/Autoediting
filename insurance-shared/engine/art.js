@@ -62,6 +62,13 @@ const ART = {
     const s = [0, 1, 2].map(() => circ(g, 0, 0, 20, '#9aa6b5'));
     return (q) => { t(0); s.forEach((e, i) => { const u = (q * .55 + i / 3) % 1; e.setAttribute('cx', n2(172 + Math.sin(u * 5 + i) * 14)); e.setAttribute('cy', n2(-118 - u * 110)); e.setAttribute('r', n2(13 + u * 24)); e.setAttribute('opacity', n2((1 - u) * .7)); }); };
   } },
+  // รถที่บอกปัญหาในภาพ (ใช้ใน compare/show ให้ตรงบท ไม่ใช่รถเฉย ๆ)
+  cartire: { w: 480, h: 215, draw(g) { const q = G(g, { transform: 'rotate(3 -130 0) translate(0 6)' }), t = carBody(q, C.primary); el('ellipse', { cx: 130, cy: -14, rx: 60, ry: 22, fill: INK }, g); rect(g, 88, -22, 30, 9, '#5f6b7a', 4, { transform: 'rotate(-20 103 -18)' }); rect(g, 150, -10, 34, 9, '#5f6b7a', 4, { transform: 'rotate(18 167 -6)' });
+    const st = path(g, 'M178 -88 l14 -26 l4 22 l22 -14 l-10 22 l24 2 l-24 10', 'none', { stroke: C.bad, 'stroke-width': 7, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }); return (q2) => { t(0); show(st, .55 + .45 * Math.sin(q2 * 6)); }; } },
+  carsmoke: { w: 470, h: 360, draw(g) { const t = carBody(g, C.primary, true), s = [0, 1, 2, 3].map(() => circ(g, 0, 0, 20, '#9aa6b5'));
+    return (q) => { t(0); s.forEach((e, i) => { const u = (q * .5 + i / 4) % 1; e.setAttribute('cx', n2(160 + Math.sin(u * 5 + i) * 16 - u * 40)); e.setAttribute('cy', n2(-112 - u * 200)); e.setAttribute('r', n2(16 + u * 34)); e.setAttribute('opacity', n2((1 - u) * .75)); }); }; } },
+  carfire: { w: 470, h: 410, draw(g) { const t = carBody(g, sh(C.primary, .25)), f = G(g, { transform: 'translate(120 -96) scale(.62)' }), ft = ART.fire.draw(f), s = [0, 1, 2].map(() => circ(g, 0, 0, 20, '#6b7280'));
+    return (q) => { t(0); ft(q); s.forEach((e, i) => { const u = (q * .45 + i / 3) % 1; e.setAttribute('cx', n2(100 + Math.sin(u * 4 + i) * 20)); e.setAttribute('cy', n2(-300 - u * 60)); e.setAttribute('r', n2(20 + u * 30)); e.setAttribute('opacity', n2((1 - u) * .5)); }); }; } },
   motorcycle: { w: 330, h: 300, draw(g) {
     floorShade(g, 160, 9); line(g, 'M104 -46 L74 -168 L48 -176', '#5f6b7a', 13); const a = wheel(g, -100, 46), b = wheel(g, 104, 46);
     path(g, 'M-126 -100 C-100 -134 -50 -130 -36 -110 C-10 -76 30 -74 52 -82 L70 -150 C84 -150 92 -140 92 -126 L80 -62 C70 -36 30 -34 -30 -38 C-76 -40 -110 -60 -126 -100 Z', C.primary);

@@ -2,6 +2,7 @@
 python make.py <โฟลเดอร์คลิป> preview          ภาพรวมทุกฉาก (_work/preview.png)
 python make.py <โฟลเดอร์คลิป> frame 3.2        ภาพเดียวที่วินาที 3.2 (_work/frame.png)
 python make.py <โฟลเดอร์คลิป> video            วิดีโอ MP4 ในโฟลเดอร์ วิดีโอ
+python make.py <โฟลเดอร์คลิป> looks            ภาพตัวอย่างทุกหน้าตา/ฉากหลัง (_work/look-*.png) ให้ผู้ใช้เลือก
 ยังไม่มีเสียงที่ตัดแล้ว (_work/timing.json) = ใช้เวลาประมาณ ดูภาพได้ แต่ยังทำวิดีโอไม่ได้ ยกเว้นใส่ --silent"""
 import sys, os, json, glob, subprocess, math, re, base64, time, tempfile, shutil, hashlib
 from concurrent.futures import ThreadPoolExecutor
@@ -41,6 +42,54 @@ def get_timing(d, clip):
     return estimate(clip)
 
 
+LOOKS = {'road': {'label': 'ถนนการ์ตูน', 'backdrops': {'city': 'เมือง', 'country': 'ทุ่งนา ภูเขา', 'sea': 'ริมทะเล'}}}      # ต้องตรงกับ engine/looks.js
+
+
+def combos():
+    return [(l, b) for l in LOOKS for b in LOOKS[l]['backdrops']]
+
+
+def look_name(l, b):
+    return f"{LOOKS[l]['label']} · {LOOKS[l]['backdrops'][b]}"
+
+
+def used_looks(d):
+    """หน้าตาที่คลิปอื่นในโฟลเดอร์เดียวกัน (Desktop\\คลิปประกัน) ใช้ไปแล้ว ใหม่สุดก่อน"""
+    out = []
+    for f in glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(d))), '*', 'clip.json')):
+        if os.path.samefile(os.path.dirname(f), d): continue
+        try: c = json.load(open(f, encoding='utf-8-sig'))
+        except Exception: continue
+        if not isinstance(c, dict): continue
+        sc = c.get('scenes'); motion = isinstance(sc, list) and any(isinstance(x, dict) and 'scene' in x for x in sc)
+        if not c.get('look') and not motion: continue      # คลิปของ Skill อื่น (ไม่มีฉากแบบ Motion) ไม่นับ
+        l, b = c.get('look') or 'road', c.get('backdrop')
+        if not isinstance(l, str) or l not in LOOKS: continue
+        out.append((os.path.getmtime(f), l, b if isinstance(b, str) and b in LOOKS[l]['backdrops'] else next(iter(LOOKS[l]['backdrops']))))
+    return [(l, b) for _, l, b in sorted(out, reverse=True)]
+
+
+def pick_look(d, only=None):
+    """แบบที่ใช้น้อยสุด เสมอกัน = ที่ไม่ได้ใช้นานสุด · only = เลือกเฉพาะฉากหลังของ look นี้"""
+    u = used_looks(d); cs = [c for c in combos() if only in (None, c[0])]; last = {c: u.index(c) if c in u else 10 ** 6 for c in cs}
+    return min(cs, key=lambda c: (u.count(c), -last[c]))
+
+
+def ensure_look(d, clip):
+    """clip.json ยังไม่บอกหน้าตา = เลือกให้เอง (ไม่ซ้ำคลิปก่อน ๆ) แล้วจดลง clip.json ให้ทุกคำสั่งใช้แบบเดียวกัน"""
+    l, b = clip.get('look') or None, clip.get('backdrop') or None
+    if l and b: return
+    if l and (not isinstance(l, str) or l not in LOOKS): return      # look ผิด = ให้หน้าเว็บแจ้งปัญหาเอง ไม่เขียนทับ
+    if b and (not isinstance(b, str) or b not in LOOKS[l or 'road']['backdrops']): return      # backdrop ผิด = เหมือนกัน
+    if not l and b: l = 'road'
+    elif not l and glob.glob(os.path.join(glob.escape(os.path.join(d, 'วิดีโอ')), '*.mp4')): l, b = 'road', 'city'      # คลิปเก่าที่ทำวิดีโอไปแล้ว = คงหน้าตาเดิม
+    else: l, b = pick_look(d, l)
+    clip['look'], clip['backdrop'] = l, b; p = os.path.join(d, 'clip.json')
+    raw = json.load(open(p, encoding='utf-8-sig')); raw['look'], raw['backdrop'] = l, b
+    json.dump(raw, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    print(f'หน้าตาคลิปนี้: {look_name(l, b)} (เลือกให้ไม่ซ้ำคลิปก่อน ๆ · เปลี่ยนได้ด้วยคำสั่ง looks)')
+
+
 def files(d, sub, ext):
     return sorted(f for f in glob.glob(os.path.join(glob.escape(os.path.join(d, sub)), '*')) if f.lower().endswith(ext))
 
@@ -78,6 +127,9 @@ class Stage:
         self.p = self.b.new_page(viewport={'width': 1080, 'height': 1920}, device_scale_factor=1)
         self.p.goto(Path(ROOT, 'engine', 'page.html').as_uri()); self.info = self.p.evaluate('(d) => build(d)', data)
         self.cdp = self.p.context.new_cdp_session(self.p)
+
+    def rebuild(self, data):
+        self.info = self.p.evaluate('(d) => build(d)', data)
 
     def shot(self, t, fmt='jpeg'):
         self.p.evaluate('(t) => render(t)', t)
@@ -171,15 +223,41 @@ def segment(jf, a, b, out):
     p.stdin.close(); rc = p.wait(); s.close(); sys.exit(rc)
 
 
+def looks(d, clip, timing):
+    """ภาพตัวอย่าง 3 ภาพต่อหน้าตา (ฉากแรก กลางคลิป ท้ายคลิป) ใช้เนื้อหาคลิปนี้เอง ให้ผู้ใช้กดเลือก"""
+    data = payload(d, clip, timing); s = None; out = []; rec = pick_look(d); u = used_looks(d)
+    old = glob.glob(os.path.join(glob.escape(os.path.join(d, '_work')), 'look-*.png'))
+    try:
+        for l, b in combos():
+            c = {**clip, 'look': l, 'backdrop': b}; dd = {**data, 'clip': c}
+            if s: s.rebuild(dd)
+            else: s = Stage(dd)
+            m = s.info['mids']; ts = [m[0], m[len(m) // 2], m[max(0, len(m) - 2)]]
+            with tempfile.TemporaryDirectory() as tmp:
+                for i, t in enumerate(ts): open(os.path.join(tmp, f'{i}.png'), 'wb').write(s.shot(t, 'png'))
+                f = os.path.join(d, '_work', f'look-{l}-{b}.png')
+                subprocess.run([FF, '-nostdin', '-v', 'error', '-y', '-i', os.path.join(tmp, '%d.png'), '-vf', 'scale=360:-2,tile=3x1:padding=8:color=white', '-frames:v', '1', '-update', '1', f], check=True)
+            out.append(f); n = u.count((l, b))
+            print(f'{look_name(l, b)}  →  look "{l}", backdrop "{b}"  ·  คลิปก่อน ๆ ใช้แล้ว {n} ครั้ง{"  ← แนะนำ (ไม่ซ้ำ)" if (l, b) == rec else ""}\n  {f}')
+    finally:
+        if s: s.close()
+    for f in old:
+        if f not in out: os.remove(f)
+    cur = (clip.get('look'), clip.get('backdrop'))
+    print(f'ตอนนี้ clip.json ใช้: {look_name(*cur) if all(isinstance(x, str) for x in cur) and cur[0] in LOOKS and cur[1] in LOOKS[cur[0]]["backdrops"] else "ยังไม่ได้เลือก"}')
+
+
 def main():
     if sys.argv[1:2] == ['--segment']:
         return segment(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5])
     d = clip_dir(); clip = load_clip(d); mode = sys.argv[2] if len(sys.argv) > 2 else 'preview'
-    if mode not in ('preview', 'frame', 'video'): say_error('คำสั่งต้องเป็น preview, frame หรือ video')
+    if mode not in ('preview', 'frame', 'video', 'looks'): say_error('คำสั่งต้องเป็น preview, frame, video หรือ looks')
     if mode == 'frame':
         try: at = max(0.0, float(sys.argv[3]))
         except (IndexError, ValueError): say_error('frame ต้องบอกวินาที เช่น frame 3.2')
-    os.makedirs(os.path.join(d, '_work'), exist_ok=True); timing = get_timing(d, clip); data = payload(d, clip, timing)
+    os.makedirs(os.path.join(d, '_work'), exist_ok=True); timing = get_timing(d, clip)
+    if mode == 'looks': return looks(d, clip, timing)
+    ensure_look(d, clip); data = payload(d, clip, timing)
     s = Stage(data); info = s.info
     if mode == 'frame':
         open(os.path.join(d, '_work', 'frame.png'), 'wb').write(s.shot(min(info['dur'], at), 'png')); s.close(); print('ได้ภาพ _work/frame.png'); return check(info)

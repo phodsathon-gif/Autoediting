@@ -347,8 +347,8 @@ def main():
         extra, miss, p = slips(S[i], T, t0, t1, a, b, p, lambda t: float(db[max(0, int((t - .04) / HOP)):int((t + .04) / HOP) + 1].min()) if len(db) else 0); cuts = []
         for g0, g1 in extra:
             x = max(s, quiet(t0[g0], db, 0.08)); y = t1[g1 - 1]; stop = t0[g1] - 0.02 if g1 < len(T) else e      # ห้ามเลยคำแรกของรอบที่พูดใหม่
-            nxt = [v for u, v in sil if y - 0.1 <= u <= y + 0.45 and v - KEEP / 2 <= stop]
-            y = min(stop, nxt[0] - KEEP / 2 if nxt else quiet(y, db, 0.08))
+            nxt = [u for u, v in sil if y - 0.1 <= u <= y + 0.45 and u < stop]      # ช่วงเงียบแรกหลังคำที่พูดผิด (เดิมใช้ปลายช่วงเงียบ ทำให้ช่วงเงียบยาวถูกข้ามแล้วตัดก่อนหางคำ)
+            y = min(stop, nxt[0] + KEEP / 2 if nxt else quiet(y, db, 0.08))      # ตัดเข้าไปในช่วงเงียบ ไม่ให้หางคำที่พูดผิดค้าง (ผู้ใช้ 16 ธ.ค.: เสียงไม่ smooth)
             if y - x > 0.15: cuts.append((x, min(e, y), g0, g1))
         # ช่วงที่เก็บ = ทั้งประโยค ลบเงียบนานให้เหลือ KEEP แล้วเว้นช่วงที่ตัดทิ้ง
         keep, cur = [], s

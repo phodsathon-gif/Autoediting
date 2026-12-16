@@ -41,6 +41,47 @@ const SCENES = {
       l && l.pop(t, tl); m && put(m, CX + BW / 2 - 70, top + 70, back(prog(t, tm, .45)) * (1.15 + .04 * Math.sin(t * 5)), 0, prog(t, tm, .1));
     };
   },
+  // เหตุกับรถที่อธิบายกลไกให้เห็น (ผู้ใช้ 16 ธ.ค.: ภาพต้องตรงบท ไม่ใช่รูปรถเฉย ๆ) · event: tire ยางระเบิด | engine เครื่องพัง ควันขึ้น | fire ไฟไหม้เอง | fall ของหล่นใส่หลังคา | flood น้ำท่วม
+  carcase(g, S, K) {
+    const EV = ['tire', 'engine', 'fire', 'fall', 'flood'], ev = S.event; if (!EV.includes(ev)) { problem(`${NOW}: "event" ใช้ได้: ${EV.join(', ')}`); return () => {}; }
+    if (S.art != null && !['car', 'car2'].includes(S.art)) problem(`${NOW}: "art" ของ carcase ใช้ได้แค่ car หรือ car2 (ตำแหน่งยาง ฝากระโปรง หลังคา คิดจากรูปรถเก๋ง)`);
+    const t0 = K.T(S.at ?? 1), drive = ev === 'tire' || ev === 'engine', X = CX, body = G(g), a = artAt(body, ['car', 'car2'].includes(S.art) ? S.art : 'car', 0, 0, { h: 300, maxW: 720 }), k = a.s;
+    const ent = clamp(t0 - .05, .25, 1), e0 = Math.max(0, t0 - .05 - ent), xAt = (t) => lerp(-420, X - 40, eo(prog(t, e0, ent))) + Math.max(0, Math.min(t, t0) - e0 - ent) * 14;      // รถเข้าจอทันเกิดเหตุเสมอ แม้ at = 0
+    const fw = { x: 130 * k, y: -42 * k }, hood = { x: 160 * k, y: -112 * k }, roof = { x: -4 * k, y: -190 * k };
+    const fx = G(g), puffs = [], bits = [], star = (p, r, cs) => { const q = G(p); cs.forEach((c, j) => { let d = ''; const R = r * (1 - j * .3); for (let i = 0; i < 18; i++) { const rr = R * (i % 2 ? .5 : 1), A = (i / 18) * 6.283; d += `${i ? 'L' : 'M'}${n2(rr * Math.cos(A))} ${n2(rr * Math.sin(A))}`; } path(q, d + 'Z', c); }); return q; };
+    const smoke = (n, col) => { for (let i = 0; i < n; i++) puffs.push({ e: circ(fx, 0, 0, 30, col), i }); };
+    let boom = null, flat = null, dent = null, fire = null, nut = null, tree = null, water = null, warn = null;
+    if (ev === 'tire') { boom = star(fx, 120, [C.bad, C.warn, '#ffffff']); flat = el('ellipse', { rx: 50 * k, ry: 24 * k, fill: INK }, fx); for (let i = 0; i < 9; i++) bits.push({ e: rect(fx, -16, -6, 30 + (i % 3) * 10, 12, i % 2 ? INK : '#5f6b7a', 5), vx: (i - 4) * 70 + 60, vy: -380 - ((i * 53) % 220), r: i * 47 }); smoke(4, '#c9ced6'); K.sfx('crash', t0); }
+    if (ev === 'engine') { smoke(9, '#9aa6b5'); warn = G(g); path(warn, 'M0 -66 L60 40 H-60 Z', C.warn, { stroke: '#ffffff', 'stroke-width': 10, 'stroke-linejoin': 'round' }); rect(warn, -7, -30, 14, 40, INK, 6); circ(warn, 0, 24, 8, INK); K.sfx('warn', t0); }
+    if (ev === 'fire') { smoke(8, '#6b7280'); fire = artAt(fx, 'fire', 0, 0, { h: 300 }); K.sfx('bad', t0); }
+    if (ev === 'fall') { tree = artAt(g, 'tree', X - 300 * k, GROUND, { h: 760, maxW: 520 }); g.insertBefore(tree.g, body); nut = G(fx); circ(nut, 0, 0, 30, '#7a5a43'); circ(nut, -9, -9, 8, '#9b7a5c'); boom = star(fx, 90, [C.warn, '#ffffff']); dent = path(fx, '', sh(C.primary, .45)); K.sfx('crash', t0); }
+    if (ev === 'flood') { water = G(g, { 'data-floor': 1 }); g.insertBefore(water, body); K.sfx('warn', t0); }
+    const wv = water && path(water, '', mix(C.primary, '#7fb7e6', .55), { opacity: .82 }), wv2 = water && path(water, '', mix(C.primary, '#ffffff', .6), { opacity: .5 });
+    const tl = K.T(S.labelAt ?? Math.min(K.at.length - 1, (S.at ?? 1) + 1)), l = S.label && pill(g, CX, GROUND - 300 * k * 1.25 - 90, S.label, { size: 50, maxW: 760, fill: C.bad, ink: C.surface }); if (l) K.sfx('pop', tl);
+    const tm = K.T(S.markAt ?? K.at.length - 1), m = S.mark && mark(g, S.mark); if (m) K.sfx(S.mark, tm);
+    return (t) => {
+      const after = t - t0, hit = after >= 0, u = eo(prog(t, .1, 1.1));
+      // รถ: วิ่งเข้ามา (tire/engine วิ่งต่อจนเกิดเหตุ) หรือจอดนิ่งขยับเบา ๆ
+      const slide = hit ? 46 * eo(prog(after, 0, .7)) : 0;
+      let x = drive ? xAt(t) + slide : X, y = GROUND, rot = 0, dist = drive ? x + Math.min(t, t0) * 260 + slide * 2.6 : 0;
+      if (ev === 'tire' && hit) { rot = 3.2 * eo(prog(after, 0, .25)) + Math.sin(after * 18) * 1.4 * (1 - prog(after, 0, .9)); y += 10 * eo(prog(after, 0, .25)); }
+      if (ev === 'engine' && hit) rot = Math.sin(after * 30) * 1.2 * (1 - prog(after, 0, .8));
+      if (ev === 'fall' && hit) y += 8 * Math.sin(Math.min(after, .3) / .3 * Math.PI);
+      if (ev === 'flood') y -= hit ? (Math.sin(t * 2) * 14 + 10) * prog(after, .8, 1) : 0;
+      put(body, x, y, 1, rot, drive ? 1 : prog(t, .05, .3)); a.tick(t, ev === 'tire' && hit ? dist - Math.max(0, after - .7) * 0 : dist);
+      put(fx, x, y, 1, rot, 1);
+      if (ev === 'tire') { put(boom, fw.x, fw.y, hit ? back(prog(after, 0, .18)) * (1 - prog(after, .35, .25)) : 0, after * 40, hit ? 1 - prog(after, .4, .2) : 0); put(flat, fw.x, fw.y + 22 * k, 1, 0, hit ? prog(after, .05, .1) : 0); flat.setAttribute('transform', `translate(${n2(fw.x)} ${n2(fw.y + 26 * k)})`);
+        bits.forEach((b) => { const q = Math.max(0, after); const on = hit && after < 1.1; b.e.setAttribute('display', on ? '' : 'none'); b.e.setAttribute('transform', `translate(${n2(fw.x + b.vx * q)} ${n2(Math.min(-4, fw.y + b.vy * q + 900 * q * q))}) rotate(${n2(b.r + q * 500)})`); b.e.setAttribute('opacity', on ? n2(1 - prog(after, .7, .4)) : 0); }); }
+      if (ev === 'fall') { const ty = -GROUND - 120, q = prog(t, t0 - .55, .55), bx = hit ? roof.x - 260 * eo(prog(after, 0, .9)) : roof.x, by = hit ? roof.y - 30 - 260 * Math.sin(prog(after, 0, .9) * Math.PI) + 700 * prog(after, .45, .6) ** 2 : lerp(ty, roof.y - 30, q * q);
+        const nOn = t > t0 - .6 && after < 1.05; nut.setAttribute('display', nOn ? '' : 'none'); put(nut, bx, Math.min(-30, by), 1, t * 200, nOn ? 1 - prog(after, .8, .25) : 0); put(boom, roof.x, roof.y, hit ? back(prog(after, 0, .18)) * (1 - prog(after, .3, .25)) : 0, 0, hit ? 1 : 0); dent.setAttribute('d', hit ? `M${n2(roof.x - 70 * k)} ${n2(roof.y + 2)} Q${n2(roof.x)} ${n2(roof.y + 26 * k * eo(prog(after, 0, .2)))} ${n2(roof.x + 70 * k)} ${n2(roof.y + 2)} Z` : ''); tree.tick(t); put(tree.g, X - 300 * k + Math.sin(t * 1.5) * 2, GROUND, 1, Math.sin(t * 1.2) * 1.2); }
+      if (ev === 'fire') { const gr = hit ? eo(prog(after, 0, 1.6)) : 0; put(fire.g, hood.x - 20 * k, hood.y + 40 * k, .25 + .75 * gr, 0, hit ? 1 : 0); fire.tick(t); }
+      if (warn) put(warn, x + hood.x - 40, GROUND - 320 * k * 1.12 + Math.sin(t * 3) * 6, hit ? back(prog(after, .2, .4)) : 0, 0, hit ? (Math.floor(after * 3) % 2 ? .55 : 1) : 0);
+      puffs.forEach((p) => { const on = hit && (ev !== 'tire' || after < 1.6), q = ((Math.max(0, after) * .45 + p.i / Math.max(1, puffs.length)) % 1), src = ev === 'tire' ? fw : hood;
+        p.e.setAttribute('cx', n2(src.x + (ev === 'tire' ? -q * 160 : Math.sin(q * 6 + p.i) * 30 - q * 60))); p.e.setAttribute('cy', n2(src.y - (ev === 'fire' ? 120 * k : 0) - q * (ev === 'tire' ? 60 : ev === 'fire' ? 300 : 380))); p.e.setAttribute('r', n2((ev === 'tire' ? 26 : 34) + q * (ev === 'fire' ? 80 : 60))); p.e.setAttribute('opacity', on ? n2((1 - q) * (ev === 'fire' ? .75 : .6) * prog(after, 0, .3)) : 0); });
+      if (water) { const lv = GROUND - 150 * k * eo(prog(after, 0, 2.2)) * (hit ? 1 : 0) - (hit ? 0 : -20); const wb = GROUND + 104; let d = `M0 ${wb}`, d2 = ''; for (let xx = 0; xx <= W; xx += 30) { const yy = n2(lv + Math.sin(xx / 70 + t * 3) * 10); d += ` L${xx} ${yy}`; d2 += `${xx ? 'L' : 'M'}${xx} ${yy}`; } wv.setAttribute('d', d + ` L${W} ${wb} Z`); /* น้ำท่วมถึงขอบถนน ไม่ลงไปถึงขอบจอล่าง */ wv2.setAttribute('d', d2 + ` L${W} ${n2(lv + 16)} L0 ${n2(lv + 16)} Z`); }
+      l && l.pop(t, tl); m && put(m, clamp(x + 260 * k * .9, 200, 900), GROUND - 300 * k * 1.05, back(prog(t, tm, .45)) * (1.15 + .04 * Math.sin(t * 5)), 0, prog(t, tm, .1));
+    };
+  },
   // รถวิ่งมาชน: hit = car2 | tree | pole | motorcycle
   crash(g, S, K) {
     const hit = S.hit ?? 'car2', moving = hit === 'car2' || hit === 'motorcycle', shake = G(g);
@@ -69,11 +110,14 @@ const SCENES = {
     const sides = [S.left, S.right].map((x, i) => { if (!x?.label || !x?.art) problem(`${NOW}: "${i ? 'right' : 'left'}" ต้องมี art และ label`); return x ?? {}; });
     const P = sides.map((x, i) => {
       const t0 = x.at != null ? K.T(x.at) : i ? K.T(Math.max(1, Math.ceil(K.at.length / 2))) : .15, c = G(g), cx = i ? 800 : 280, tone = x.mark ? toneOf(x.mark) : C.primary;
-      rect(c, -235, -340, 470, 680, C.surface, 40); rect(c, -235, 206, 470, 134, x.mark ? softOf(x.mark) : C.soft, 40); rect(c, -235, 206, 470, 60, x.mark ? softOf(x.mark) : C.soft);
-      const t = textBox(c, 0, 274, x.label, { size: 50, maxW: 420, fill: C.text }); if (x.note) textBox(c, 0, -282, x.note, { size: 40, maxW: 410, fill: C.muted, w: 600 });
-      backing(c, 0, x.note ? -236 : -316, 422, x.note ? 420 : 500); const a = artAt(c, x.art ?? 'policy', 0, 176, { h: 400, maxW: 370 }); const m = x.mark && mark(c, x.mark); const tm = t0 + .55;
+      // การ์ดสูงพอดีภาพ (ภาพกว้างอย่างรถ ไม่เหลือที่ว่างครึ่งการ์ด) · เครื่องหมายอยู่มุมการ์ด ไม่ทับภาพ (ผู้ใช้ 16 ธ.ค.)
+      const D = ART[x.art] ?? IMGS[x.art] ?? { w: 300, h: 400 }, ah = D.h * Math.min(400 / D.h, 390 / D.w), top = Math.max(-340, 206 - ah - 92 - (x.note ? 66 + (x.mark ? 34 : 0) : 0)), mid = (top + 340) / 2;
+      rect(c, -235, top, 470, 340 - top, C.surface, 40); rect(c, -235, 206, 470, 134, x.mark ? softOf(x.mark) : C.soft, 40); rect(c, -235, 206, 470, 60, x.mark ? softOf(x.mark) : C.soft);
+      const ny = top + 58 + (x.note && x.mark ? 34 : 0), nb = x.note && textBox(c, 0, ny, x.note, { size: 40, maxW: x.mark ? 330 : 410, fill: C.muted, w: 600, lines: 1, min: 26 }); /* note บรรทัดเดียวเสมอ (ยาว = ตัวเล็กลง) ภาพไม่ทับ */ const t = textBox(c, 0, 274, x.label, { size: 50, maxW: 420, fill: C.text });
+      // มีเครื่องหมาย = ข้อความ note แคบลงและเลื่อนลง ไม่ให้เครื่องหมายบัง
+      const by = nb ? ny + (nb.h ?? 50) / 2 + 20 : top + 24; backing(c, 0, by, 422, 184 - by); const a = artAt(c, x.art ?? 'policy', 0, 176, { h: 400, maxW: 390 }); const m = x.mark && mark(c, x.mark); const tm = t0 + .55;
       K.sfx('pop', t0); if (m) K.sfx(x.mark, tm);
-      return (q) => { const k = eo(prog(q, t0, .6)); put(c, cx + (i ? 1 : -1) * 620 * (1 - k), MID + Math.sin(q * 1.4 + i) * 5, 1); a.tick(q); m && put(m, 176, 160, back(prog(q, tm, .4)) * 1.15, 0, prog(q, tm, .1)); };
+      return (q) => { const k = eo(prog(q, t0, .6)); put(c, cx + (i ? 1 : -1) * 620 * (1 - k), MID - mid + Math.sin(q * 1.4 + i) * 5, 1); a.tick(q); m && put(m, 200, top + 24, back(prog(q, tm, .4)) * 1.15, 0, prog(q, tm, .1)); };
     });
     return (t) => P.forEach((f) => f(t));
   },
@@ -88,8 +132,17 @@ const SCENES = {
     const wa = line(g, '', C.bad, 10), wb = line(g, '', C.primary, 10);
     const la = pill(g, 265, 866, (you.label ?? 'คุณจ่ายเอง') + (real ? ` ${fmt(you.value)}` : ''), { size: 44, maxW: 440, fill: C.bad, ink: C.surface }), lb = pill(g, 775, 866, (ins.label ?? 'ประกันจ่าย') + (real ? ` ${fmt(ins.value)}` : ''), { size: 44, maxW: 440, fill: C.primary, ink: C.onPrimary });
     const dots = [0, 1, 2, 3, 4, 5].map((i) => circ(g, 0, 0, 11, i < 3 ? C.bad : C.primary)); K.sfx('coin', t1 + .35);
+    // why = ภาพเงื่อนไขก่อนแยกเงิน เช่น "ถ้าไม่มีคู่กรณี" = รถเราคันเดียว + รถอีกคันจาง ๆ ถูกกากบาท · ไม่ปล่อยแท่งว่างรอ (ผู้ใช้ 16 ธ.ค.)
+    const W0 = S.why, wy = W0 && G(g), wt = W0 && K.T(W0.at ?? 0), gt = W0 && Math.max(wt + .4, K.T(W0.ghostAt ?? Math.min(1, Math.max(0, (S.at ?? 1) - 1))));      // รถจางขึ้นหลังรถหลักเสมอ
+    const wa1 = W0 && artAt(wy, W0.art ?? 'car', 0, 0, { h: 260, maxW: 470 }), wg = W0?.ghost && artAt(wy, W0.ghost, 0, 0, { h: 260, maxW: 420, flip: true }), wx = wg && mark(wy, 'bad'), wl = W0?.label && pill(g, CX, GROUND - 400, W0.label, { size: 52, maxW: 760, fill: C.text, ink: C.surface });
+    if (W0) { K.sfx('pop', wt); if (wg) K.sfx('bad', gt + .35); }
+    const t0b = W0 ? t1 - .45 : .15;
     return (t) => {
-      const k = eio(prog(t, t1, .55)), gw = eo(prog(t, .15, .6)); show(tl, prog(t, .1, .3)); show(tot, 1);
+      const k = eio(prog(t, t1, .55)), gw = eo(prog(t, t0b, .6)); show(tl, prog(t, t0b - .05, .3)); show(tot, 1);
+      if (W0) { const out = eio(prog(t, t1 - .5, .45)), on = eo(prog(t, wt, .6)), sc = 1 - .35 * out;
+        put(wy, CX, GROUND + 260 * out, sc, 0, 1 - out); put(wa1.g, wg ? lerp(-500, -190, on) + Math.sin(t * 2) * 4 : lerp(-500, 0, on), 0, 1, 0, t >= wt ? 1 : 0); wa1.tick(t, t * 200 * (1 - on) + on * 300);
+        if (wg) { put(wg.g, 240, 0, 1, 0, .28 * prog(t, gt - .1, .3)); wg.tick(t); put(wx, 240, -130, back(prog(t, gt + .3, .4)) * (1.25 + .04 * Math.sin(t * 5)), 0, prog(t, gt + .3, .1)); }
+        if (wl) { wl.pop(t, wg ? gt + .3 : wt + .3); show(wl.g ?? wl, 1 - out); } }
       full.setAttribute('width', n2(bw * gw)); show(full, 1 - prog(t, t1, .2));
       const wA = (bw - gap * k) * share; A.setAttribute('x', x0); A.setAttribute('width', n2(wA)); B.setAttribute('x', n2(x0 + wA + gap * k)); B.setAttribute('width', n2(bw - gap * k - wA)); const on = t >= t1 ? 1 : 0; show(A, on); show(B, on);
       const ca = x0 + wA / 2, cb = x0 + wA + gap + (bw - gap - wA) / 2, kk = prog(t, t1 + .3, .35);

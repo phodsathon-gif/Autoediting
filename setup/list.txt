@@ -6,13 +6,14 @@
 10347 insurance-daily/references/clip.md
 43316 insurance-daily/scripts/daily.py
 8351 insurance-daily/scripts/start.py
-24988 insurance-motion/SKILL.md
-18320 insurance-motion/engine/film.js
-1036 insurance-motion/engine/page.html
-26794 insurance-motion/engine/scenes.js
+26450 insurance-motion/SKILL.md
+18765 insurance-motion/engine/film.js
+6451 insurance-motion/engine/looks.js
+1068 insurance-motion/engine/page.html
+37303 insurance-motion/engine/scenes.js
 3852 insurance-motion/engine/sound.js
-15136 insurance-motion/references/scenes.md
-16619 insurance-motion/scripts/make.py
+17197 insurance-motion/references/scenes.md
+22428 insurance-motion/scripts/make.py
 4245 insurance-motion/scripts/start.py
 6848 insurance-pictures/SKILL.md
 15665 insurance-shared/avatar.md
@@ -23,7 +24,7 @@
 9073 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
 37445 insurance-shared/tiktok-script.md
-19301 insurance-shared/engine/art.js
+20980 insurance-shared/engine/art.js
 9479 insurance-shared/engine/core.js
 67955 insurance-shared/engine/logo.png
 81923 insurance-shared/engine/avatar/avatar-rt.js
@@ -48,7 +49,7 @@
 2078 insurance-shared/scripts/show.py
 37465 insurance-shared/scripts/sounds.py
 17575 insurance-shared/scripts/talk.py
-30028 insurance-shared/scripts/voice.py
+30496 insurance-shared/scripts/voice.py
 180757 insurance-shared/sounds/alarm.flac
 40630 insurance-shared/sounds/alert.flac
 425744 insurance-shared/sounds/applause.flac
@@ -160,7 +161,7 @@
 17243 insurance-shared/sounds/เพิ่ม.json
 26497 insurance-start/SKILL.md
 21127 insurance-talk/SKILL.md
-11521 insurance-talk/references/clip.md
+11645 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py
 4418 insurance-ultimate/SKILL.md
 1093 kien-thai/LICENSE
