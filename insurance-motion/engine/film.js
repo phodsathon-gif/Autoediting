@@ -38,6 +38,7 @@ window.build = async (o) => {
   }); NOW = '';
   // โลโก้ FairDee มุมซ้ายบนทุกเฟรม (ฉากปิดมีโลโก้ใหญ่ในการ์ดแล้ว มุมจึงจางออก)
   const lg = IMGS.__logo, badge = G(root); if (lg) { const w = 250, h = (w * lg.h) / lg.w; rect(badge, 44, 76, w + 44, h + 36, '#ffffff', 22); el('image', { href: lg.url, x: 66, y: 94, width: w, height: h }, badge); }
+  licenseTag(root, clip.license_no);
   // ตัวการ์ตูน (Skill 4): ย้ายฉาก/คำบรรยาย/โลโก้ขึ้นแผ่นบน ตัวการ์ตูนจึงอยู่ใต้ตัวหนังสือและกราฟิกทุกชิ้น เหนือแค่ฉากหลัง
   { const top = document.getElementById('top'); top.replaceChildren(); for (let q = world; q;) { const nx = q.nextSibling; top.appendChild(q); q = nx; } }
   if (o.avatar) { const A = o.avatar, sc = film.map((f, i) => ({ a: i ? f.s0 + MOVE / 2 : 0, b: i < n - 1 ? film[i + 1].s0 + MOVE / 2 : timing.dur + 1, av: A.scenes[i] }));

@@ -71,6 +71,12 @@ function textBox(p, x, y, text, o = {}) {
   g.size = s; g.h = L.length * s * lh; g.w = Math.max(0, ...L.map((l) => lw(l, s)));
   return g;
 }
+// เลขใบอนุญาตนายหน้า (คลิปขาย): ป้ายเล็กล่างสุดของจอ ใต้คำบรรยาย ขึ้นตลอดคลิปรวมจอปิด · วาดเป็นชิ้นสุดท้าย จึงไม่มีอะไรทับ
+function licenseTag(p, no) {
+  if (no == null) return null; if (typeof no !== 'string' || !no.trim()) { problem('"license_no" ต้องเป็นเลขใบอนุญาตในเครื่องหมายคำพูด'); return null; }
+  const was = NOW; NOW = 'เลขใบอนุญาต'; const g = G(p), t = textBox(g, 0, 0, `ใบอนุญาตนายหน้า เลขที่ ${no.trim()}`, { size: 38, min: 30, maxW: 900, lines: 1, w: 700, fill: '#ffffff' }); NOW = was;
+  const b = rect(g, -t.w / 2 - 30, -t.size * .85, t.w + 60, t.size * 1.7, '#14173d', 20, { opacity: .82 }); g.insertBefore(b, t); put(g, CX, 1745); return g;
+}
 function pill(p, x, y, text, o = {}) {
   const { size = 44, fill = C.surface, ink = C.text, maxW = 420, padX = 30, stroke = null, lines = 1 } = o;
   const g = G(p), b = G(g); const t = textBox(g, 0, 0, text, { size, maxW: maxW - padX * 2, fill: ink, on: fill, min: 26, lines, lh: 1.3 });

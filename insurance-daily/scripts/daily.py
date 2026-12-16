@@ -62,7 +62,7 @@ def is_num(v, a, b): return isinstance(v, (int, float)) and not isinstance(v, bo
 
 
 def check_clip(d, c, final=False):
-    x = sorted(set(c) - set('title scenes end hook light sfx_volume blur'.split()))
+    x = sorted(set(c) - set('title scenes end hook light sfx_volume blur license_no'.split()))
     if x: say_error(f'clip.json มีช่องที่ไม่รู้จัก: {", ".join(x)}')
     if not isinstance(c.get('title'), str) or not c['title'].strip(): say_error('clip.json ต้องมี "title" เป็นข้อความ (ใช้ตั้งชื่อไฟล์วิดีโอ)')
     if 'blur' in c and type(c['blur']) is not bool: say_error('"blur" ต้องเป็น true หรือ false ไม่ใส่เครื่องหมายคำพูด')
@@ -394,7 +394,7 @@ def build(d, c, t, fr):
 def edit_clip(d, c):
     """บทของ Skill นี้ → บทของตัวตัดต่อส่วนกลาง (ซับ เสียงประกอบ โลโก้ ฉากจบ)"""
     o = {'title': c['title'], 'face': FACE, 'hook': c.get('hook', False), 'scenes': [{k: s[k] for k in TALK_KEYS.split() if k in s} for s in c['scenes']]}
-    for k in ('end', 'light', 'sfx_volume'):
+    for k in ('end', 'light', 'sfx_volume', 'license_no'):
         if k in c: o[k] = c[k]
     im, src = os.path.join(edit_dir(d), 'ภาพ'), os.path.join(d, 'ภาพ')      # ภาพประกอบ (pic) ส่งให้ตัวตัดต่อส่วนกลาง
     shutil.rmtree(im, ignore_errors=True)

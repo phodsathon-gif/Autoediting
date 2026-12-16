@@ -48,6 +48,7 @@ window.build = async (o) => {
     const b = E.action && pill(end, 540, 0, E.action, { size: 64, padX: 70, maxW: 900, fill: C.primary, ink: '#ffffff' }), e0 = body - .05; cue('whoosh', e0, 6, -1); cue('sparkle', e0 + .35, 6, -1);
     endTick = (t) => { const k = eio(prog(t, e0, .45)); end.setAttribute('display', k > 0 ? '' : 'none'); end.setAttribute('transform', `translate(0 ${n2((H + 20) * (1 - k))})`); put(c, 540, 840, .8 + .2 * back(prog(t, e0 + .25, .5))); b && put(b, 540, 840 + ch / 2 + 110, back(prog(t, e0 + .75, .4)) * (1 + .02 * Math.sin(t * 5)), 0, prog(t, e0 + .75, .1)); };
   }
+  licenseTag(root, clip.license_no);   // ชิ้นสุดท้ายใน root: อยู่บนทุกอย่างรวมจอปิด
   // ---------- วาด ----------
   const cv = document.getElementById('v').getContext('2d'); cv.imageSmoothingQuality = 'high'; let last = [0, null];
   const load = async (n) => { if (last[0] !== n) { const i = new Image(); i.src = `${o.frames}/${String(n).padStart(6, '0')}.jpg`; await i.decode(); last = [n, i]; } return last[1]; };

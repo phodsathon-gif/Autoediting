@@ -35,6 +35,9 @@ def load_clip(d):
     except UnicodeDecodeError: say_error('clip.json ต้องบันทึกเป็น UTF-8')
     if not isinstance(c, dict): say_error('clip.json ต้องเป็น { "title": ..., "scenes": [...] }')
     if not isinstance(c.get('scenes'), list) or not c['scenes']: say_error('clip.json ไม่มีฉาก (scenes)')
+    if 'license_no' in c:   # เลขใบอนุญาตนายหน้า: คลิปขาย/ปิดการขาย/ขอบคุณลูกค้า ขึ้นล่างสุดตลอดคลิป
+        v = c['license_no']
+        if not isinstance(v, str) or not v.strip() or len(v.strip()) > 30 or any(ch in v for ch in '\r\n\t*'): say_error('"license_no" ต้องเป็นเลขใบอนุญาตในเครื่องหมายคำพูด ยาวไม่เกิน 30 ตัว บรรทัดเดียว เช่น "license_no": "1234567"')
     for i, s in enumerate(c['scenes']):
         if not isinstance(s, dict): say_error(f'ฉาก {i + 1} ต้องเป็น {{ "say": ..., "scene": ... }}')
         for k in ('say', 'read', 'title', 'scene'):

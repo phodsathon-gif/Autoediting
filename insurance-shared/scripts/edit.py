@@ -40,7 +40,7 @@ def check_clip(c):
     if c.get('light', 'auto') not in ('auto', 'more', 'none'): say_error('"light" ใช้ได้: auto, more, none')
     if not isinstance(c.get('title'), str) or not c['title'].strip(): say_error('clip.json ต้องมี "title" เป็นข้อความ')
     if c.get('hook') not in (None, True, False): say_error('"hook" ต้องเป็น true หรือ false ไม่ใส่เครื่องหมายคำพูด')
-    known(c, 'title face scenes end hook light sfx_volume', 'clip.json'); e = c.get('end') or {}; known(e, 'text action name contact', '"end"')
+    known(c, 'title face scenes end hook light sfx_volume license_no', 'clip.json'); e = c.get('end') or {}; known(e, 'text action name contact', '"end"')
     if isinstance(e.get('contact'), str): e['contact'] = [e['contact']]
     if any(not isinstance(v, str) for k, v in e.items() if k != 'contact' and v is not None) or not all(isinstance(x, str) for x in (e.get('contact') or [])): say_error('ข้อความใน "end" ต้องอยู่ในเครื่องหมายคำพูด และ "contact" เป็นรายการข้อความ')
     for i, s in enumerate(c['scenes']):

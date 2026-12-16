@@ -3,6 +3,7 @@ python journey.py status                               ครั้งแรก�
 python journey.py setup-done                           จดว่าติดตั้งและต้อนรับครบแล้ว (ครั้งต่อไปไม่ต้อนรับซ้ำ)
 python journey.py add "<แบบคลิป>" "<หมวด>" "<เรื่อง>"    จดคลิปที่ผู้ใช้อนุมัติแล้ว (ไว้ไม่เสนอเรื่องซ้ำ และรู้ว่าเคยเลือกอะไร)
 python journey.py pick "<แบบคลิป>" "<ตัวการ์ตูน|ไม่ใช้>" "<ภาพเสริม เป็นคำ>"  จดสิ่งที่เลือกคลิปล่าสุด ไว้ถามคลิปถัดไป (แบบคลิปเดียวกัน) ว่าใช้แบบเดิมไหม
+python journey.py license "<เลขใบอนุญาตนายหน้า>"       จดเลขใบอนุญาตไว้ใส่คลิปขาย/ปิดการขาย/ขอบคุณลูกค้า (ถามครั้งเดียว)
 กติกาใช้งานอยู่ใน insurance-start\\SKILL.md"""
 import sys, os, json, datetime
 from avatar import desktop, characters
@@ -11,6 +12,10 @@ from memory import load as memory_load, rules
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8')
 KINDS = ('Motion', 'พูดหน้ากล้อง', 'ชีวิตประจำวัน')
 GROUPS = ('ให้ความรู้', 'สนุกแต่เกี่ยวกับประกัน', 'แพ็กเกจปิดการขาย')
+
+
+def ok_license(v):   # เกณฑ์เดียวกับ load_clip ใน common.py
+    return isinstance(v, str) and 0 < len(v.strip()) <= 30 and not any(ch in v for ch in '\r\n\t*')
 
 
 def path():
@@ -29,6 +34,7 @@ def load():
     j['setup'] = j.get('setup') is True
     j['clips'] = [x for x in j.get('clips') or [] if isinstance(x, dict)] if isinstance(j.get('clips'), list) else []
     if not isinstance(j.get('last'), dict): j['last'] = {}
+    if not ok_license(j.get('license_no')): j.pop('license_no', None)
     return j
 
 
@@ -40,12 +46,13 @@ def save(j):
 
 
 def main(a):
-    if not a or a[0] not in ('status', 'setup-done', 'add', 'pick'): print(__doc__); return 2
+    if not a or a[0] not in ('status', 'setup-done', 'add', 'pick', 'license'): print(__doc__); return 2
     j = load()
     if a[0] == 'status':
         print('RETURNING' if j['setup'] else 'FIRST_TIME')
         ch = characters(); print('ตัวการ์ตูนในคลัง: ' + (', '.join(ch) if ch else 'ยังไม่มี'))
         _, s = memory_load(); print(f'ความจำ: {len(rules(s))} ข้อ')
+        print('เลขใบอนุญาตนายหน้า: ' + (j.get('license_no') or 'ยังไม่มี (ถามตอนทำคลิปขายครั้งแรก)'))
         last = j['last']
         if last: print(f'คลิปล่าสุดเลือก ({last.get("kind", "-")}): ตัวการ์ตูน {last.get("avatar", "-")} · ภาพเสริม {last.get("pics", "-")}')
         c = j['clips'][-15:]
@@ -54,6 +61,10 @@ def main(a):
         return 0
     if a[0] == 'setup-done':
         j['setup'] = True; save(j); print('จดแล้ว: ติดตั้งครบ'); return 0
+    if a[0] == 'license':
+        v = ' '.join(' '.join(a[1:]).split())
+        if not ok_license(v): print('ต้องมีเลขใบอนุญาต ยาวไม่เกิน 30 ตัว ห้ามมีเครื่องหมาย *'); return 2
+        j['license_no'] = v; save(j); print(f'จดแล้ว: ใบอนุญาตนายหน้า เลขที่ {v}'); return 0
     if a[0] == 'add':
         if len(a) < 4 or not all(x.strip() for x in a[1:4]): print('ต้องมี แบบคลิป หมวด และเรื่อง'); return 2
         if a[1].strip() not in KINDS: print('แบบคลิปต้องเป็น: ' + ' / '.join(KINDS)); return 2
