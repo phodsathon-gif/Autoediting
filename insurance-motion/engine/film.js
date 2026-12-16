@@ -1,6 +1,7 @@
 // ทั้งคลิปเป็นโลกเดียวต่อเนื่อง: กล้องเลื่อนตามถนนจากฉากหนึ่งไปอีกฉาก (ไม่มีภาพดับ/จางระหว่างฉาก)
 // window.build({clip, timing, images, svgs, logo}) → {dur, problems, sfx} · window.render(t) วาดเฟรมที่เวลา t
 const MOVE = 0.62, END = 3, STILL = 3; let FILM = null, late = false, SCN = 0;      // END = จอปิดหลังเสียงจบ (วิ) · STILL = ภาพนิ่งนานสุดที่ยอมได้ (วิ)
+const STAND_Y = GROUND + 75;      // ตัวการ์ตูนยืนบนถนน (ผู้ใช้เลือก 16 ธ.ค.): ทั้งตัวอยู่เหนือ Sub ไม่ถูกบัง
 async function loadImg(url) { const i = new Image(); i.src = url; await i.decode(); return { url, w: i.naturalWidth || 400, h: i.naturalHeight || 400 }; }
 window.build = async (o) => {
   const { clip } = o; problems.length = 0;
@@ -44,28 +45,40 @@ window.build = async (o) => {
   licenseTag(root, clip.license_no);
   // ตัวการ์ตูน (Skill 4): ย้ายฉาก/คำบรรยาย/โลโก้ขึ้นแผ่นบน ตัวการ์ตูนจึงอยู่ใต้ตัวหนังสือและกราฟิกทุกชิ้น เหนือแค่ฉากหลัง
   { const top = document.getElementById('top'); top.replaceChildren(); for (let q = world; q;) { const nx = q.nextSibling; top.appendChild(q); q = nx; } }
-  if (o.avatar) { const A = o.avatar, sc = film.map((f, i) => ({ a: i ? f.s0 + MOVE / 2 : 0, b: i < n - 1 ? film[i + 1].s0 + MOVE / 2 : timing.dur + 1, av: A.scenes[i] ?? null }));
-    if (!(await avatarBuild({ poses: A.poses, scenes: sc, env: A.env, safe: clip.subtitles === false ? H : SUB_Y - 62, gl: document.getElementById('avgl'), m: document.getElementById('avm') }))) problem('เครื่องนี้วาดตัวการ์ตูนไม่ได้ (เบราว์เซอร์ปิดการวาดภาพ 3 มิติ) ให้ลองอัปเดต Microsoft Edge หรือเอาตัวการ์ตูนออก'); }
+  // ครึ่งตัวนั่งบนแถบคำบรรยาย (ผู้ใช้สั่ง 16 ธ.ค.) · ไม่มีคำบรรยาย = ขอบล่างจอแบบเดิม
+  const avBuild = () => { const A = o.avatar, sc = film.map((f, i) => ({ a: i ? f.s0 + MOVE / 2 : 0, b: i < n - 1 ? film[i + 1].s0 + MOVE / 2 : timing.dur + 1, av: A.scenes[i] ?? null }));
+    return avatarBuild({ poses: A.poses, scenes: sc, env: A.env, safe: clip.subtitles === false ? H : SUB_Y - 62, stand: STAND_Y, half: clip.subtitles === false ? undefined : SUB_Y + 10, gl: document.getElementById('avgl'), m: document.getElementById('avm') }); };
+  if (o.avatar) { if (!(await avBuild())) problem('เครื่องนี้วาดตัวการ์ตูนไม่ได้ (เบราว์เซอร์ปิดการวาดภาพ 3 มิติ) ให้ลองอัปเดต Microsoft Edge หรือเอาตัวการ์ตูนออก'); }
   else await avatarBuild({ scenes: [], gl: document.getElementById('avgl'), m: document.getElementById('avm') });
   // จัดที่ให้ตัวการ์ตูน: ภาพในฉากที่ซ้อนกับตัว ย่อแล้วย้ายไปฝั่งตรงข้าม (ฐานภาพยังวางบนถนนเดิม) · ภาพไม่ซ้อนอยู่แล้วไม่แตะ
-  const room = []; if (o.avatar) film.forEach((f, i) => {
-    f.fit = ''; const v = o.avatar.scenes[i]; if (!v) return; const A = avatarBox(v, clip.subtitles === false ? H : SUB_Y - 62); if (!A) return; f.av = A;
+  let resized = false; const room = []; if (o.avatar) film.forEach((f, i) => {
+    f.fit = ''; const v = o.avatar.scenes[i]; if (!v) return; let A = avatarBox(v, clip.subtitles === false ? H : SUB_Y - 62); if (!A) return; f.av = A;
+    // หัวตัวการ์ตูนต้องอยู่ใต้หัวข้อฉากเสมอ: สูงเกิน = ย่อตัวลง (ฐานเท้าเดิม)
+    const top = f.title ? f.title._y + f.title.getBBox().height / 2 + 30 : 200;
+    if (A.y0 < top) { const kh = (A.y1 - top) / (A.y1 - A.y0), cx0 = (v.x / 100) * W; o.avatar.scenes[i] = { ...v, w: Math.round(v.w * kh) }; A = f.av = { ...A, x0: cx0 + (A.x0 - cx0) * kh, x1: cx0 + (A.x1 - cx0) * kh, y0: top }; resized = true; }
     let B = null; world.removeAttribute('transform'); f.g.setAttribute('display', ''); f.g.removeAttribute('transform'); const o0 = document.getElementById('top').getBoundingClientRect();
     // กรอบเฉพาะของที่ "มองเห็น" บนจอ: ข้ามชิ้นที่จางหมด/ซ่อน และตัดส่วนที่อยู่นอกจอ (ตอนบินเข้า/ออก)
     const seen = (e) => { let a = 1; for (let q = e; q && q !== f.g.parentNode; q = q.parentNode) { if (q.getAttribute?.('display') === 'none' || q.getAttribute?.('data-floor')) return 0; a *= +(q.getAttribute?.('opacity') ?? 1) * +(q.style?.opacity || 1); } return a; };
     for (let q = 2; q <= 10; q++) { try { f.tick(f.dur * q / 10); } catch {}
       for (const e of f.g.querySelectorAll('rect,circle,ellipse,path,image,text,line,polygon,polyline,use')) { if (seen(e) < .05) continue; const r = e.getBoundingClientRect(), x0 = Math.max(0, r.left - o0.left), y0 = Math.max(0, r.top - o0.top), x1 = Math.min(W, r.right - o0.left), y1 = Math.min(H, r.bottom - o0.top); if (x1 - x0 < 2 || y1 - y0 < 2) continue; B = B ? { x: Math.min(B.x, x0), y: Math.min(B.y, y0), r: Math.max(B.r, x1), b: Math.max(B.b, y1) } : { x: x0, y: y0, r: x1, b: y1 }; } }
-    const gap = 24; if (!B) return; const over = Math.max(0, Math.min(B.r, A.x1 + gap) - Math.max(B.x, A.x0 - gap)) * Math.max(0, B.b - (A.y0 - gap)); if (over <= 0) return room.push({ i, k: 1 });
+    const gap = 24; if (!B) return; const over = Math.max(0, Math.min(B.r, A.x1 + gap) - Math.max(B.x, A.x0 - gap)) * Math.max(0, B.b - (A.y0 - gap));
+    const pair = B.b > A.y0 + (A.y1 - A.y0) * .3; if (over <= 0 && !pair) return room.push({ i, k: 1 });      // ภาพลงมาถึงระดับตัวการ์ตูน = ขึ้นคู่กัน
     // เลือกวิธีที่ภาพเปลี่ยนน้อยสุด: 1 ยกขึ้น 2 ย่อจากขอบบน (ภาพที่ไม่ได้วางบนถนน) 3 ย่อแล้วย้ายไปอีกฝั่ง (ฐานอยู่ที่เดิม)
-    const top = f.title ? f.title._y + f.title.getBBox().height / 2 + 30 : 200, need = B.b - (A.y0 - gap), onRoad = B.b >= GROUND - 2;
-    const right = (A.x0 + A.x1) / 2 > CX, l0 = right ? 40 : A.x1 + gap, l1 = right ? A.x0 - gap : W - 40, ks = Math.floor(Math.min(1, (l1 - l0) / (B.r - B.x)) * 100) / 100;      // ปัดก่อนคำนวณระยะเลื่อน ฐานภาพจะตรงแนวถนนพอดี
-    const opts = [{ k: ks, fit: ` translate(${n2((l0 + l1) / 2 - ks * (B.x + B.r) / 2)} ${n2((onRoad ? GROUND : B.b) * (1 - ks))}) scale(${n2(ks)})`, cost: 1 - ks, kind: ks < 1 ? 'side' : 'move' }];
+    const need = B.b - (A.y0 - gap), onRoad = B.b >= GROUND - 2;
+    // ตัวการ์ตูนกับภาพหลักขึ้นพร้อมกัน (ผู้ใช้สั่ง 16 ธ.ค.): ปรับตัวการ์ตูนให้สูงใกล้ภาพ (0.75–1.35 เท่า) ย่อภาพให้พอดีที่เหลือ แล้ววางคู่กันกลางจอ ฐานภาพยังอยู่บนถนน
+    const right = (A.x0 + A.x1) / 2 > CX, bw = B.r - B.x, bh = (onRoad ? GROUND : B.b) - Math.max(B.y, top), ah = A.y1 - A.y0, aw0 = A.x1 - A.x0;
+    const ka = Math.min(1.35, (A.y1 - top) / ah, (W * .46) / aw0, Math.max(.75, bh / ah)), aw = aw0 * ka;
+    const ks = Math.floor(Math.min(1, (W - 80 - gap - aw) / bw) * 100) / 100, s0 = (W - aw - gap - ks * bw) / 2, ax0 = right ? s0 + ks * bw + gap : s0, l0 = right ? s0 : s0 + aw + gap;      // ปัดก่อนคำนวณระยะเลื่อน ฐานภาพจะตรงแนวถนนพอดี
+    const v1 = o.avatar.scenes[i], cx = (v1.x / 100) * W, nx = ax0 + aw / 2 - ((A.x0 + A.x1) / 2 - cx) * ka;
+    const pairOpt = { k: ks, fit: ` translate(${n2(l0 - ks * B.x)} ${n2((onRoad ? GROUND : B.b) * (1 - ks))}) scale(${n2(ks)})`, cost: 1 - ks, kind: ks < 1 ? 'side' : 'move', av: { ...v1, w: Math.round(v1.w * ka), x: (nx / W) * 100 }, box: { ...A, x0: ax0, x1: ax0 + aw, y0: A.y1 - ah * ka } };
+    const opts = [pairOpt];
     if (!onRoad && B.y - need >= top) opts.push({ k: 1, fit: ` translate(0 ${n2(-need)})`, cost: need / 1200, kind: 'lift' });
     if (!onRoad) { const kt = (A.y0 - gap - Math.max(top, B.y)) / (B.b - B.y), cy = Math.max(top, B.y); if (kt > 0) opts.push({ k: kt, fit: ` translate(${n2(CX * (1 - kt))} ${n2(cy - kt * B.y)}) scale(${n2(kt)})`, cost: 1 - kt, kind: 'top' }); }
-    const best = opts.filter((x) => x.k >= .55).sort((a, b) => a.cost - b.cost)[0];
+    const best = pair && pairOpt.k >= .55 ? pairOpt : opts.filter((x) => x.k >= .55).sort((a, b) => a.cost - b.cost)[0];
     if (!best) { room.push({ i, k: 0 }); return problem(`ฉาก ${i + 1}: ภาพในฉากนี้เต็มจอ ไม่มีที่ให้ตัวการ์ตูนยืนโดยไม่ทับ ให้เอาตัวการ์ตูนออกจากฉากนี้ หรือใช้ "size": "s" อีกฝั่ง`); }
-    f.fit = best.fit; room.push({ i, k: best.k, kind: best.kind });
+    f.fit = best.fit; room.push({ i, k: best.k, kind: best.kind }); if (best.av) { o.avatar.scenes[i] = best.av; f.av = best.box; resized = true; }
   });
+  if (resized && !(await avBuild())) problem('เครื่องนี้วาดตัวการ์ตูนไม่ได้ (เบราว์เซอร์ปิดการวาดภาพ 3 มิติ) ให้ลองอัปเดต Microsoft Edge หรือเอาตัวการ์ตูนออก');
   // พื้นหลังของฉาก (data-floor เช่นน้ำท่วม) ไม่ถูกย่อ/ย้ายตามภาพที่หลบตัวการ์ตูน: ย้ายออกมาไว้หลังภาพในกรอบฉากเดียวกัน
   // ตัวการ์ตูนอยู่ชั้นหลังภาพ = เว้นช่องตรงตัวการ์ตูนไว้ ไม่ให้น้ำทับตัว
   film.forEach((f) => { const fl = f.g.querySelectorAll('[data-floor]'); if (!fl.length) return; fl.forEach((e) => f.floor.appendChild(e));

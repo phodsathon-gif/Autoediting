@@ -1,7 +1,9 @@
 // ชั้นตัวการ์ตูน (Skill 4) ใช้ร่วมกันทุก Skill · วาดบน canvas 2 แผ่น (#avgl ตัว + #avm ปาก/ตา) ที่วางไว้ "ใต้" ตัวหนังสือและกราฟิกทั้งหมด
 // จึงไม่มีทางทับ Sub โลโก้ หรือข้อความในฉาก (กติกา 15 ธ.ค.) · อยู่เหนือฉากหลัง/ภาพคนเท่านั้น
-// window.avatarBuild({poses:{ชื่อ:{url,rig,full}}, scenes:[{a,b,av}], env, gl, m, safe}) → true/false · window.avatarRender(t)
+// window.avatarBuild({poses:{ชื่อ:{url,rig,full}}, scenes:[{a,b,av}], env, gl, m, safe, stand, half}) → true/false · window.avatarRender(t)
 // safe = เส้นบนสุดของ Sub (px) ใช้ทั้งคลิป หรือใส่รายฉาก scenes[i].safe · ปากต้องอยู่เหนือเส้นนี้ ถ้าไม่พอ ยกตัวขึ้นเองแล้วจางขอบล่างที่ลอย
+// stand = เส้นที่เท้าแตะ (px) เช่นแนวถนนของ Animation: ตัวยืนบนเส้นนี้ทั้งตัว ไม่ลงไปหลัง Sub · ไม่ใส่ = ยืนที่ขอบล่างจอแบบเดิม
+// half = ขอบล่างรูปท่าครึ่งตัว (px) เช่นกลางแถบคำบรรยาย = นั่งบนแถบ ขอบล่างจางหาย · ไม่ใส่ = ขอบล่างจอแบบเดิม
 // scenes[i].floor = ตาต้องอยู่ต่ำกว่าเส้นนี้ (ฉากที่มีแผงภาพบังครึ่งบน) · ค่าทั้งสองค่อย ๆ เลื่อนรอบรอยต่อฉาก ตัวจึงไม่กระโดด
 // av = {pose, x (กึ่งกลาง % ของจอ), w (กว้าง px), flip, talk, enter: 'fade'|'walk'} หรือ null (ฉากนี้ไม่มีตัวการ์ตูน)
 // ท่าเหมือนกันติดกัน = ตัวเดิมต่อเนื่อง (ย้ายที่ = ลอยไป · หันกลับด้าน = หันตัว) · ต่างท่า = จางสลับ · ไม่มีก่อนหน้า = จางเข้า หรือเดินเข้า
@@ -13,10 +15,12 @@
   const ease = (p) => { p = Math.min(1, Math.max(0, p)); return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; };
   const QUIET = { talk: 0, mouth: 0, phrase: 0 };
   const LIFT_GAP = 40, EDGE_FADE = 140;
-  let ST = null, RUNS = [], IM = {}, P = {}, SIG = null, CV = [], SAFE = H, BOX = {};
+  let ST = null, RUNS = [], IM = {}, P = {}, SIG = null, CV = [], SAFE = H, BOX = {}, STAND = null, HALF = null;
+  // เต็มตัว: เท้าแตะ stand · ครึ่งตัว: ขอบล่างรูปอยู่ที่ half (เช่นกลางแถบคำบรรยาย = นั่งอยู่บนแถบ) · ไม่ใส่ = ขอบล่างจอแบบเดิม
+  const base = (pz, hh) => (pz.full ? (STAND != null ? STAND - hh : H - FOOT - hh) : HALF != null ? HALF - hh : H - hh * (1 - SINK));
 
-  window.avatarBuild = async ({ poses, scenes, env, gl, m, safe }) => {
-    CV = [gl, m]; RUNS = []; ST = null; SAFE = Number.isFinite(safe) ? safe : H;
+  window.avatarBuild = async ({ poses, scenes, env, gl, m, safe, stand, half }) => {
+    CV = [gl, m]; RUNS = []; ST = null; SAFE = Number.isFinite(safe) ? safe : H; STAND = Number.isFinite(stand) ? stand : null; HALF = Number.isFinite(half) ? half : null;
     if (!scenes.some((s) => s.av)) { CV.forEach((c) => (c.style.display = 'none')); return true; }
     CV.forEach((c) => (c.style.display = ''));
     globalThis.AV_SWAY_SPEED = 2;
@@ -69,11 +73,11 @@
   window.avatarBox = (v, safe = SAFE, floor = 0) => {
     const im = IM[v.pose], pz = P[v.pose], b = BOX[v.pose]; if (!im || !b) return null;
     const iw = im.naturalWidth, ih = im.naturalHeight, s = v.w / iw, hh = ih * s, ox = (v.x / 100) * W - (iw * s) / 2, J = pz.rig.joints;
-    let oy = pz.full ? H - FOOT - hh : H - hh * (1 - SINK);
+    let oy = base(pz, hh);
     const mouthY = oy + Math.max(J.mouthL?.[1] ?? 0, J.mouthR?.[1] ?? 0) * hh, eyeY = oy + Math.min(J.eyeL?.[1] ?? 1, J.eyeR?.[1] ?? 1) * hh;
     const lift = Math.max(0, mouthY - (safe - LIFT_GAP)), drop = Math.max(0, floor - eyeY); oy += drop > 0 ? drop : -lift;
     const mv = Object.values(pz.rig.arms || {}).some((x) => x === 'wave' || x === 'sway') ? v.w * 0.05 : 0;      // มือโบก/แกว่งออกนอกรูปนิ่งได้ เผื่อที่
-    const L = ox + b.l * iw * s - mv, R = ox + b.r * iw * s + mv; return v.flip ? { x0: 2 * ((v.x / 100) * W) - R, x1: 2 * ((v.x / 100) * W) - L, y0: oy + b.t * hh - mv } : { x0: L, x1: R, y0: oy + b.t * hh - mv };
+    const L = ox + b.l * iw * s - mv, R = ox + b.r * iw * s + mv; const y1 = oy + hh, full = !!pz.full; return v.flip ? { x0: 2 * ((v.x / 100) * W) - R, x1: 2 * ((v.x / 100) * W) - L, y0: oy + b.t * hh - mv, y1, full } : { x0: L, x1: R, y0: oy + b.t * hh - mv, y1, full };
   };
 
   window.avatarRender = (t) => {
@@ -85,10 +89,11 @@
       if (al <= 0.001) continue;
       const im = IM[r.pose], pz = P[r.pose], iw = im.naturalWidth, ih = im.naturalHeight, at = place(r, t);
       const s = at.w / iw, hh = ih * s, ox = (at.x / 100) * W - (iw * s) / 2;
-      let oy = (pz.full ? H - FOOT - hh : H - hh * (1 - SINK)) + at.bob * hh;
+      let oy = base(pz, hh) + at.bob * hh;
       const J = pz.rig.joints, mouthY = oy + Math.max(J.mouthL?.[1] ?? 0, J.mouthR?.[1] ?? 0) * ih * s, eyeY = oy + Math.min(J.eyeL?.[1] ?? 1, J.eyeR?.[1] ?? 1) * ih * s;
       const lift = Math.max(0, mouthY - (at.safe - LIFT_GAP)), drop = Math.max(0, at.floor - eyeY);
       if (drop > 0) oy += drop; else if (lift > 0) { oy -= lift; cut = Math.max(cut ?? 0, oy + hh - (pz.full ? hh * 0.3 : 0)); }
+      else if (HALF != null && !pz.full) cut = Math.max(cut ?? 0, oy + hh);      // ครึ่งตัวบนแถบคำบรรยาย: ขอบล่างจางหาย ไม่เห็นขอบรูปตัด
       if (at.tilt) { tilt = at.tilt; origin = `${(at.x / 100) * W}px ${Math.min(H, oy + hh)}px`; }
       const sig = (tl) => { const ta = tl + r.a, p = r.parts.find((x) => ta < x.b) ?? r.parts[r.parts.length - 1]; return p.talk && SIG ? SIG(ta) : QUIET; };
       ST.draw({ key: r.pose, img: im, rig: pz.rig, view: { s, ox, oy }, t: t - r.a, dur: r.b - r.a, sig, alpha: al, turn: r.turn,
