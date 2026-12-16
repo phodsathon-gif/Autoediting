@@ -1,9 +1,9 @@
 6381 insurance-avatar/SKILL.md
-21867 insurance-daily/SKILL.md
+22741 insurance-daily/SKILL.md
 10010 insurance-daily/references/clip.md
 43291 insurance-daily/scripts/daily.py
 8351 insurance-daily/scripts/start.py
-20331 insurance-motion/SKILL.md
+20545 insurance-motion/SKILL.md
 14624 insurance-motion/engine/film.js
 1036 insurance-motion/engine/page.html
 26676 insurance-motion/engine/scenes.js
@@ -34,6 +34,7 @@
 5941 insurance-shared/scripts/check.ps1
 4897 insurance-shared/scripts/common.py
 27351 insurance-shared/scripts/edit.py
+6096 insurance-shared/scripts/journey.py
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
@@ -151,7 +152,8 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-18273 insurance-talk/SKILL.md
+20572 insurance-start/SKILL.md
+19325 insurance-talk/SKILL.md
 11184 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py
 3759 insurance-ultimate/SKILL.md
