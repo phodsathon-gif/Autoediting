@@ -19,7 +19,7 @@ VIDEO = ('.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.3gp', '.mts')
 PAD = 2.5           # เผื่อขอบกล่องเบลอ (% ของจอ) เผื่อมือสั่น
 BLUR = 22           # ความเบลอ (ใกล้เคียงคลิปลอง 4)
 FACE = {'x': 50, 'y': 42, 'h': 38}      # ตัวตัดต่อต้องมีค่านี้ คลิปชีวิตประจำวันไม่มีภาพประกอบทับหน้า ใช้ค่ากลางตามคลิปลอง 4
-TALK_KEYS = 'say read note noteAt button buttonAt big sound avatar'
+TALK_KEYS = 'say read note noteAt button buttonAt big sound avatar pic'
 OWN_KEYS = 'shot hide phone screen'
 VERSION = 3
 SW, SH = 540, 1170     # หน้าจอมือถือที่ขึ้นทับคลิป (สัดส่วน 9:19.5)
@@ -106,6 +106,12 @@ def check_clip(d, c, final=False):
             if kind != 'chat' and sc.get('text'): say_error(f'{n} จอมือถือแบบ {kind} ไม่แสดง "text" ให้ลบออก หรือเปลี่ยนเป็น "type": "chat"')
             if kind == 'plain' and sc.get('name'): say_error(f'{n} จอมือถือเปล่า (plain) ไม่แสดง "name" ให้ลบออก หรือเลือก "type": "call"/"chat"')
             if ph is not None: say_error(f'{n} ใส่ได้อย่างเดียว "phone" (การ์ดเด้ง) หรือ "screen" (ภาพมือถือ) ขึ้นที่เดียวกันจะทับกัน')
+        pc = s.get('pic')      # ภาพประกอบครึ่งบน (Skill 5 / ภาพของผู้ใช้) ผู้ใช้สั่ง 16 ธ.ค.
+        if pc is not None:
+            if not isinstance(pc, dict) or pc.get('type') != 'photo' or set(pc) - {'type', 'image', 'fit'} or not isinstance(pc.get('image'), str) or pc.get('fit', 'cover') not in ('cover', 'contain'): say_error(f'{n} "pic" ต้องเป็น {{"type": "photo", "image": "ชื่อไฟล์ในโฟลเดอร์ ภาพ"}} (เอกสาร/ภาพหน้าจอ ใส่ "fit": "contain")')
+            if re.search(r'[\\/]', pc['image']) or not pc['image'].lower().endswith(('.png', '.jpg', '.jpeg', '.webp')): say_error(f'{n} "pic" ต้องเป็นชื่อไฟล์ภาพ (png jpg webp) ในโฟลเดอร์ ภาพ ไม่ใส่ชื่อโฟลเดอร์')
+            if not os.path.isfile(os.path.join(d, 'ภาพ', pc['image'])): say_error(f'{n} ไม่พบรูป "{pc["image"]}" ในโฟลเดอร์ ภาพ')
+            if ph is not None or sc is not None: say_error(f'{n} มีภาพประกอบครึ่งบนแล้ว ใส่ "phone" หรือ "screen" ไม่ได้ (ขึ้นที่เดียวกันจะทับกัน)')
 
     sc = [(i, s) for i, s in enumerate(c['scenes']) if isinstance(s, dict) and s.get('screen') is not None]      # ภาพมือถือสูงถึงเหนือซับ ซับต้องบรรทัดเดียว ตัวปกติ (ผู้ใช้สั่ง 15 ธ.ค. ภาพห้ามทับตัวอักษร)
     for i, s in sc:
@@ -395,6 +401,9 @@ def edit_clip(d, c):
     o = {'title': c['title'], 'face': FACE, 'hook': c.get('hook', False), 'scenes': [{k: s[k] for k in TALK_KEYS.split() if k in s} for s in c['scenes']]}
     for k in ('end', 'light', 'sfx_volume'):
         if k in c: o[k] = c[k]
+    im, src = os.path.join(edit_dir(d), 'ภาพ'), os.path.join(d, 'ภาพ')      # ภาพประกอบ (pic) ส่งให้ตัวตัดต่อส่วนกลาง
+    shutil.rmtree(im, ignore_errors=True)
+    if os.path.isdir(src): shutil.copytree(src, im)
     p = os.path.join(edit_dir(d), 'clip.json'); s = json.dumps(o, ensure_ascii=False, indent=1)
     if not os.path.exists(p) or open(p, encoding='utf-8').read() != s: open(p, 'w', encoding='utf-8').write(s)
 
