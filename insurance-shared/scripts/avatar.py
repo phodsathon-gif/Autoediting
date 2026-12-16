@@ -19,7 +19,8 @@ from common import ROOT, HOME, say_error
 POINTS = ('eyeL', 'eyeR', 'mouthL', 'mouthR', 'neck', 'shL', 'shR', 'elL', 'elR', 'wrL', 'wrR', 'hip', 'ftL', 'ftR')
 WHERE = {'left': 27, 'center': 50, 'right': 73}
 SIZE = {'s': 440, 'm': 620, 'l': 820}
-EXT = ('.png', '.webp')
+EXT = ('.png', '.webp', '.jpg', '.jpeg')   # jpg/รูปมีฉากหลังสีเรียบ: setup ตัดฉากหลังให้แล้วเก็บเป็น png
+ORIG = 'รูปเดิมก่อนตัดฉากหลัง'
 RATE = 50      # ความดังเสียงทุก 20 ms (ต้องตรงกับ AvatarRT.RATE)
 SET = 'ตั้งค่า.json'; OLD = 'ตัวหลัก'      # คลังแบบเดิม (มีตัวเดียว รูปอยู่ในโฟลเดอร์คลังตรง ๆ) ย้ายเข้าโฟลเดอร์ชื่อนี้
 BADCH = set('\\/:*?"<>|')
@@ -98,7 +99,7 @@ def pose_name(f): return os.path.splitext(f)[0]
 def md5(f): return hashlib.md5(open(f, 'rb').read()).hexdigest()
 
 
-def data_uri(f): return 'data:image/' + ('webp' if f.lower().endswith('.webp') else 'png') + ';base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+def data_uri(f): return 'data:image/' + {'.webp': 'webp', '.jpg': 'jpeg', '.jpeg': 'jpeg'}.get(os.path.splitext(f)[1].lower(), 'png') + ';base64,' + base64.b64encode(open(f, 'rb').read()).decode()
 
 
 def find(s, name):
@@ -171,11 +172,23 @@ def cmd_setup(name):
     for f in fs:      # ค่าที่ตั้งไว้ก่อนมีลายนิ้วมือรูป (ชุดแรกตั้งมือแล้ว) = เชื่อค่าเดิม ไม่เดาทับ
         if f in s['poses'] and 'sum' not in s['poses'][f]: s['poses'][f]['sum'] = md5(os.path.join(d, f))
     new = todo(d, s)
-    names = [pose_name(f) for f in fs]; dup = [f for f in fs if names.count(pose_name(f)) > 1]
+    names = [pose_name(f).casefold() for f in fs]; dup = [f for f in fs if names.count(pose_name(f).casefold()) > 1]   # Windows ไม่สนตัวพิมพ์ใหญ่เล็ก
     new = [f for f in new if f not in dup]
-    pg = Page(); bad = []; broken = []; show = []; out = os.path.join(HOME, 'ตรวจตัวการ์ตูน.png')
+    pg = Page(); bad = []; broken = []; show = []; busy = []; small = []; cut = []; out = os.path.join(HOME, 'ตรวจตัวการ์ตูน.png'); cout = os.path.join(HOME, 'ตรวจตัดฉากหลัง.png')
     try:
-        for f in new:
+        for n, f in enumerate(list(new)):
+            try: c = pg.p.evaluate('(u) => cutBg(u)', data_uri(os.path.join(d, f)))
+            except Exception: broken.append(f); s['poses'].pop(f, None); continue
+            if c.get('error') == 'busy': busy.append(f); s['poses'].pop(f, None); continue
+            if c.get('error') == 'small': small.append(f); s['poses'].pop(f, None); continue
+            if c.get('url'):      # ตัดฉากหลังแล้ว: รูปเดิมย้ายไปเก็บ (ไม่ลบ) รูปใหม่พื้นใสชื่อท่าเดิม .png
+                keep = os.path.join(d, ORIG); os.makedirs(keep, exist_ok=True); kept = os.path.join(keep, f); k = 2
+                while os.path.exists(kept): kept = os.path.join(keep, f'{pose_name(f)} ({k}){os.path.splitext(f)[1]}'); k += 1
+                f2 = pose_name(f) + '.png'
+                if f2 != f and any(x.casefold() == f2.casefold() and x != f for x in os.listdir(d)): dup.append(f); continue   # กันเขียนทับรูปอื่น
+                os.replace(os.path.join(d, f), kept); s['poses'].pop(f, None)
+                with open(os.path.join(d, f2), 'wb') as o: o.write(base64.b64decode(c['url'].split(',', 1)[1]))
+                cut.append({'f': f2, 'bg': c['bg'], 'holes': c['holes'], 'kept': kept}); new[n] = f = f2
             try: g = pg.p.evaluate('(u) => guessOne(u)', data_uri(os.path.join(d, f)))
             except Exception: broken.append(f); s['poses'].pop(f, None); continue
             if g.get('error') == 'no-alpha': bad.append(f); s['poses'].pop(f, None); continue
@@ -186,11 +199,18 @@ def cmd_setup(name):
         show = [f for f in new if f in s['poses']] or [f for f in fs if f in s['poses']]
         os.makedirs(HOME, exist_ok=True)
         if show: make_sheet(pg, d, s, show, out)
+        if cut:
+            pg.p.evaluate('(x) => cutSheet(x)', [{'before': data_uri(x['kept']), 'after': data_uri(os.path.join(d, x['f'])), 'name': pose_name(x['f'])} for x in cut])
+            pg.p.locator('#sheet').screenshot(path=cout)
     finally: pg.close()
     for f in gone: print(f'  ลบค่าของ {pose_name(f)} (ไม่มีรูปแล้ว)')
     for f in dup: print(f'  ✗ {f}: มีรูปชื่อท่าเดียวกันสองไฟล์ ให้ผู้ใช้ลบหรือเปลี่ยนชื่อไฟล์หนึ่ง (ระหว่างนี้ใช้ค่าเดิม)')
     for f in broken: print(f'  ✗ {pose_name(f)}: เปิดรูปนี้ไม่ได้ (ไฟล์เสีย) ให้ผู้ใช้บันทึกรูปใหม่')
     for f in bad: print(f'  ✗ {pose_name(f)}: รูปนี้มีพื้นหลัง ต้องเป็นรูปพื้นใส (PNG) ให้ผู้ใช้สั่ง AI ทำพื้นหลังโปร่งใส หรือลบพื้นหลังก่อน')
+    for f in small: print(f'  ✗ {pose_name(f)}: รูปเล็กเกินไป (ต้องกว้างและสูงอย่างน้อย 64 จุด) ให้ผู้ใช้ส่งรูปที่ใหญ่กว่านี้')
+    for f in busy: print(f'  ✗ {pose_name(f)}: ตัดฉากหลังเองไม่ได้ (ฉากหลังไม่ใช่สีเรียบ หรือในรูปไม่มีตัวการ์ตูน) ให้ผู้ใช้สั่ง AI วาดใหม่บนพื้นสีเรียบสีเดียว (ขาว ดำ เขียว หรือน้ำเงิน) หรือพื้นใส')
+    for x in cut: print(f'  ✂ {pose_name(x["f"])}: ตัดฉากหลังสี{x["bg"]}แล้ว' + (f' (ลบช่องสีพื้นในตัวอีก {x["holes"]} ช่อง)' if x['holes'] else '') + f' · รูปเดิมเก็บไว้ที่ {x["kept"]}')
+    if cut: print(f'ภาพตรวจการตัดฉากหลัง (ต้องเปิดดูเองทุกครั้ง: ช่องขวาบนสีชมพูต้องไม่มีขอบสีพื้นเดิมค้าง ผม/มือ/เสื้อต้องไม่แหว่ง ช่องระหว่างแขนกับตัวต้องไม่มีสีพื้นค้าง):\n{cout}')
     done = [f for f in new if f in s['poses']]
     print(f'ตั้งค่ารูปใหม่ {len(done)} รูป' if done else 'ไม่มีรูปใหม่ที่ตั้งค่าได้' if new else 'ไม่มีรูปใหม่ ทุกท่าตั้งค่าแล้ว')
     if show:

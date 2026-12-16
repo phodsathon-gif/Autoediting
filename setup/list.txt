@@ -1,4 +1,4 @@
-6381 insurance-avatar/SKILL.md
+6809 insurance-avatar/SKILL.md
 23429 insurance-daily/SKILL.md
 10347 insurance-daily/references/clip.md
 43316 insurance-daily/scripts/daily.py
@@ -12,7 +12,7 @@
 16546 insurance-motion/scripts/make.py
 4245 insurance-motion/scripts/start.py
 6188 insurance-pictures/SKILL.md
-12707 insurance-shared/avatar.md
+15492 insurance-shared/avatar.md
 5234 insurance-shared/memory.md
 5136 insurance-shared/mix.md
 11439 insurance-shared/pictures.md
@@ -25,13 +25,13 @@
 81923 insurance-shared/engine/avatar/avatar-rt.js
 2622 insurance-shared/engine/avatar/find-mouth.js
 9868 insurance-shared/engine/avatar/layer.js
-3037 insurance-shared/engine/avatar/setup.html
+9056 insurance-shared/engine/avatar/setup.html
 4380 insurance-shared/engine/fonts/NotoSansThai-OFL.txt
 218652 insurance-shared/engine/fonts/NotoSansThai.ttf
 13265 insurance-shared/engine/video/film.js
 808 insurance-shared/engine/video/page.html
 15842 insurance-shared/engine/video/pics.js
-32712 insurance-shared/scripts/avatar.py
+36342 insurance-shared/scripts/avatar.py
 5941 insurance-shared/scripts/check.ps1
 5520 insurance-shared/scripts/common.py
 27362 insurance-shared/scripts/edit.py
@@ -153,7 +153,7 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-22917 insurance-start/SKILL.md
+23065 insurance-start/SKILL.md
 20013 insurance-talk/SKILL.md
 11521 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py

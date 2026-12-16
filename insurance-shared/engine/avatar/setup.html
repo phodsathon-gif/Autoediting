@@ -15,6 +15,54 @@ window.guessOne = async (url) => {
   if (fm) { r.joints.mouthL = fm.mouthL; r.joints.mouthR = fm.mouthR; }
   return { joints: r.joints, mouth: r.mouth, half: r.half, mouthFound: !!fm, w: W, h: H };
 };
+// ตัดฉากหลังสีเรียบ (ขาว ดำ เขียว น้ำเงิน หรือสีเรียบอื่น): ไล่ลบสีพื้นจากขอบรูปเข้ามา หยุดที่เส้นขอบตัว · ขอบนุ่ม + ล้างสีพื้นที่ติดขอบ
+// คืน {skip} ถ้ารูปพื้นใสอยู่แล้ว · {error:'busy'} ถ้าฉากหลังไม่ใช่สีเรียบ · {url, bg, holes} ถ้าตัดได้
+window.cutBg = async (url) => {
+  const im = await img(url), c = document.createElement('canvas'), W = im.naturalWidth, H = im.naturalHeight; c.width = W; c.height = H;
+  if (W < 64 || H < 64) return { error: 'small' };
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, W, H), P = d.data, N = W * H;
+  let clear = 0; for (let i = 3; i < P.length; i += 4 * 97) if (P[i] < 10) clear++;
+  if (clear >= 20) return { skip: true };
+  const edge = []; for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x); for (let y = 1; y < H - 1; y++) edge.push(y * W, y * W + W - 1);
+  const med = k => { const v = edge.map(i => P[i * 4 + k]).sort((a, b) => a - b); return v[v.length >> 1]; };
+  const bg = [med(0), med(1), med(2)], dist = i => Math.hypot(P[i * 4] - bg[0], P[i * 4 + 1] - bg[1], P[i * 4 + 2] - bg[2]);
+  const near = edge.filter(i => dist(i) < 40).length / edge.length;
+  if (near < 0.7) return { error: 'busy' };
+  const mx = Math.max(...bg), mn = Math.min(...bg), chroma = mx - mn > 60;
+  const name = mn > 200 ? 'ขาว' : mx < 55 ? 'ดำ' : chroma && bg[1] === mx ? 'เขียว' : chroma && bg[2] === mx ? 'น้ำเงิน' : 'สีเรียบ';
+  const T = 48, out = new Uint8Array(N), q = new Int32Array(N); let h = 0, t = 0;   // out 1 = ฉากหลัง
+  for (const i of edge) if (!out[i] && dist(i) < T) { out[i] = 1; q[t++] = i; }
+  const nb = (i, f) => { const x = i % W; if (x > 0) f(i - 1); if (x < W - 1) f(i + 1); if (i >= W) f(i - W); if (i < N - W) f(i + W); };
+  while (h < t) { const i = q[h++]; nb(i, j => { if (!out[j] && dist(j) < T) { out[j] = 1; q[t++] = j; } }); }
+  let holes = 0;   // ช่องปิดที่สีเท่าพื้น (เช่น ช่องระหว่างแขนกับตัว): ลบเฉพาะพื้นสีเขียว/น้ำเงิน · พื้นขาว/ดำ ลบแล้วจะเจาะตาขาว/ผมดำ จึงไม่ลบ
+  if (chroma) { const seen = new Uint8Array(N); for (let s = 0; s < N; s++) { if (out[s] || seen[s] || dist(s) >= 30) continue;
+    let a = 0, b = 0; q[b++] = s; seen[s] = 1; while (a < b) { const i = q[a++]; nb(i, j => { if (!out[j] && !seen[j] && dist(j) < 30) { seen[j] = 1; q[b++] = j; } }); }
+    if (b >= Math.max(30, N * 0.00003)) { for (let k = 0; k < b; k++) out[q[k]] = 1; holes++; } } }
+  let left = 0; for (let i = 0; i < N; i++) if (!out[i]) left++;
+  if (left < N * 0.01) return { error: 'busy' };   // ตัดแล้วแทบไม่เหลืออะไร = ไม่ใช่รูปตัวการ์ตูนบนพื้นสีเรียบ
+  for (let i = 0; i < N; i++) if (out[i]) P[i * 4 + 3] = 0;
+  const ring = new Uint8Array(N); for (let i = 0; i < N; i++) if (!out[i]) nb(i, j => { if (out[j]) ring[i] = 1; });
+  for (let pass = 0; pass < 2; pass++) { const r2 = ring.slice(); for (let i = 0; i < N; i++) if (r2[i]) nb(i, j => { if (!out[j]) ring[j] = 1; }); }
+  for (let i = 0; i < N; i++) { if (!ring[i]) continue; const a = Math.min(1, dist(i) / 140); if (a >= 1) continue;
+    const al = Math.max(a, 0.08); for (let k = 0; k < 3; k++) P[i * 4 + k] = Math.max(0, Math.min(255, Math.round((P[i * 4 + k] - (1 - al) * bg[k]) / al)));
+    P[i * 4 + 3] = Math.round(255 * a); }
+  if (chroma) { const m = bg.indexOf(mx);   // ล้างสีเขียว/น้ำเงินที่ติดขอบ: ช่องสีพื้นห้ามเกินอีกสองช่องเฉพาะแถบขอบ
+    for (let i = 0; i < N; i++) if (ring[i] && !out[i]) { const o = [0, 1, 2].filter(k => k !== m), cap = Math.max(P[i * 4 + o[0]], P[i * 4 + o[1]]); if (P[i * 4 + m] > cap) P[i * 4 + m] = cap; } }
+  g.putImageData(d, 0, 0); return { url: c.toDataURL('image/png'), bg: name, holes };
+};
+// ภาพตรวจการตัดฉากหลัง: ซ้าย รูปเดิม · กลาง พื้นตาราง · ขวา พื้นสีชมพูเข้ม (เห็นขอบสีพื้นที่ค้าง)
+window.cutSheet = async (items) => {
+  const cw = 300, c = document.getElementById('sheet'), ims = [];
+  for (const it of items) { const a = await img(it.before), b = await img(it.after), k = Math.min((cw - 20) / a.naturalWidth, 420 / a.naturalHeight); ims.push({ a, b, w: a.naturalWidth * k, hh: a.naturalHeight * k }); }
+  c.width = cw * 3; c.height = ims.reduce((s, x) => s + x.hh + 50, 0); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  for (let r = 0, y0 = 0; r < items.length; y0 += ims[r].hh + 50, r++) { const { a, b, w, hh } = ims[r], chh = hh + 50;
+    for (let col = 0; col < 3; col++) { const x0 = col * cw + 10; g.save(); g.beginPath(); g.rect(x0, y0 + 10, w, hh); g.clip();
+      if (col === 1) for (let yy = 0; yy < hh; yy += 16) for (let xx = 0; xx < w; xx += 16) { g.fillStyle = ((xx + yy) / 16) % 2 ? '#cfd3dc' : '#fff'; g.fillRect(x0 + xx, y0 + 10 + yy, 16, 16); }
+      if (col === 2) { g.fillStyle = '#c2185b'; g.fillRect(x0, y0 + 10, w, hh); }
+      g.drawImage(col ? b : a, x0, y0 + 10, w, hh); g.restore(); }
+    g.fillStyle = '#2c317d'; g.font = '600 20px sans-serif'; g.fillText(items[r].name.slice(0, 30) + ' · เดิม / ตัดแล้ว / บนสีชมพู', 10, y0 + chh - 14); }
+  return true;
+};
 // items = [{url, name, joints}] → ภาพรวม ช่องละ 360×400
 window.sheet = async (items) => {
   const cw = 360, ch = 430, cols = Math.min(4, items.length), rows = Math.ceil(items.length / cols), c = document.getElementById('sheet');
