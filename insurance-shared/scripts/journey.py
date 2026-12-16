@@ -11,7 +11,7 @@ from memory import load as memory_load, rules
 
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8')
 KINDS = ('Motion', 'พูดหน้ากล้อง', 'ชีวิตประจำวัน')
-GROUPS = ('ให้ความรู้', 'สนุกแต่เกี่ยวกับประกัน', 'แพ็กเกจปิดการขาย')
+GROUPS = ('ให้ความรู้', 'สนุกแต่เกี่ยวกับประกัน', 'แพ็กเกจปิดการขาย', 'ขอบคุณลูกค้า')
 
 
 def ok_license(v):   # เกณฑ์เดียวกับ load_clip ใน common.py

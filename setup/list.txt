@@ -18,7 +18,7 @@
 11439 insurance-shared/pictures.md
 5228 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
-23435 insurance-shared/tiktok-script.md
+23539 insurance-shared/tiktok-script.md
 19301 insurance-shared/engine/art.js
 9479 insurance-shared/engine/core.js
 67955 insurance-shared/engine/logo.png
@@ -35,7 +35,7 @@
 5941 insurance-shared/scripts/check.ps1
 5520 insurance-shared/scripts/common.py
 27362 insurance-shared/scripts/edit.py
-7264 insurance-shared/scripts/journey.py
+7304 insurance-shared/scripts/journey.py
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
@@ -153,7 +153,7 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-21490 insurance-start/SKILL.md
+22917 insurance-start/SKILL.md
 20013 insurance-talk/SKILL.md
 11521 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py
