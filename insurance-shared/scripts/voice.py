@@ -226,7 +226,7 @@ DEP, LEAD, TOP = set('ะาำิีึืุูั็'), set('เแโใไ'
 def cutpen(x, st, en):
     """ช่วง x[st:en] ตัดกลางพยางค์ไหม (สระหลัง/สระบนล่างต้องติดพยัญชนะหน้า · สระหน้าต้องติดพยัญชนะหลัง)"""
     con = lambda c: 'ก' <= c <= 'ฮ'
-    return ((x[st] in DEP) + (st > 0 and (x[st - 1] in LEAD or x[st - 1] in TOP)) + (en < len(x) and x[en] in DEP) + (x[en - 1] in LEAD)
+    return ((x[st] in DEP) + (st > 0 and (x[st - 1] in LEAD or x[st - 1] in TOP and x[st] not in LEAD)) + (en < len(x) and x[en] in DEP) + (x[en - 1] in LEAD)
             + (en < len(x) and x[en - 1] in TOP and con(x[en]))) if en > st else 9      # สระบน + พยัญชนะ = ตัวสะกด ห้ามแยก
 
 
@@ -270,6 +270,18 @@ def slips(s, T, t0, t1, a, b, pos, loud=None):
             x = (k0, k)
             while x[1] < len(s) - 1 and s[x[0]] == s[x[1]]: x = (x[0] + 1, x[1] + 1); c.append(x)
             miss.append(min(c, key=lambda q: (cutpen(s, *q), abs(q[0] - k0))))
+    # หัว/ท้ายฉาก (ผู้ใช้ 17 ธ.ค.: สคริปต์ "รถเจอ 4 เรื่อง" แต่พูด "เจอ 4 เรื่อง" ตัวตรวจเดิมดูแค่กลางประโยค เลยหลุด)
+    # ตัวที่หายมักถูกจับไปคู่กับคำของฉากข้าง ๆ (บางตัวบังเอิญตรงด้วย): นับว่าหายเมื่อไม่มีตัวไหนจับคู่กับเสียงที่ติดกับช่วงที่ตรง (ห่างไม่เกิน 0.2 วิ)
+    # ถ้ามีเสียงติดกันแต่สะกดไม่ตรง = ตัวฟังได้ยินเพี้ยน ไม่เตือน · ต้องเป็นพยางค์เต็ม (ตัดกลางพยางค์ เช่น "เหตุ" ได้ยินเป็น "เทศ" = ได้ยินเพี้ยน)
+    # เสียงช่วงนี้ไม่อยู่ในฉากอยู่แล้ว ซับจึงต้องไม่มีคำนี้
+    n = len(s); ex = lambda z: pos[z] is not None and T[pos[z]] == s[z]
+    run = lambda z: all(ex(z + u) for u in range(3)) and pos[z + 1] == pos[z] + 1 and pos[z + 2] == pos[z] + 2
+    h = next((z for z in range(n - 2) if run(z)), None)
+    if h is not None and h >= 2 and not cutpen(s, 0, h) and all(pos[z] is None or t0[pos[h]] - t1[pos[z]] > 0.2 for z in range(h)):
+        miss.append((0, h))
+    e = next((z + 3 for z in range(n - 3, -1, -1) if run(z)), None)
+    if e is not None and n - e >= 2 and not cutpen(s, e, n) and all(pos[z] is None or t0[pos[z]] - t1[pos[e - 1]] > 0.2 for z in range(e, n)):
+        miss.append((e, n))
     return extra, miss, pos
 
 
@@ -290,6 +302,9 @@ def tame(v, top=0.6):
     B = 48; n = math.ceil(len(v) / B); pk = np.abs(np.pad(v, (0, n * B - len(v)))).reshape(n, B).max(1)
     hold = np.lib.stride_tricks.sliding_window_view(np.pad(pk, 12), 25).max(1); g = np.minimum(1, top / np.maximum(hold, 1e-9))
     g = np.convolve(np.pad(g, 10, 'edge'), np.ones(21) / 21, 'valid'); return v * np.interp(np.arange(len(v)), np.arange(n) * B + B / 2, g)
+
+
+CHECK = 2      # รุ่นตัวตรวจซับ: เปลี่ยนเมื่อคำเตือนเปลี่ยน make.py จะให้รัน voice.py ใหม่ (timing เก่าไม่มีคำเตือนหัว/ท้ายฉาก)
 
 
 def main():
@@ -399,7 +414,7 @@ def main():
     v = tame(v)
     with wave.open(os.path.join(d, '_work', 'voice.wav'), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(v, -1, 1) * 32767).astype('<i2').tobytes())
-    json.dump({'voice': True, 'key': key[:-1], 'say': [[s['say'], s.get('read')] for s in clip['scenes']], 'scenes': scenes, 'dropped': [[x, round(a, 2), round(b, 2)] for x, a, b in dropped], 'dur': round(len(v) / SR, 3)},
+    json.dump({'voice': True, 'check': CHECK, 'key': key[:-1], 'say': [[s['say'], s.get('read')] for s in clip['scenes']], 'scenes': scenes, 'dropped': [[x, round(a, 2), round(b, 2)] for x, a, b in dropped], 'dur': round(len(v) / SR, 3)},
               open(os.path.join(d, '_work', 'timing.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'เสียงเดิม {dur - 0.8 * len(files):.1f} วิ → หลังตัด {len(v) / SR:.1f} วิ')
     for i, sc in enumerate(scenes):

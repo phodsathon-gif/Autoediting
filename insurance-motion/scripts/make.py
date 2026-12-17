@@ -3,7 +3,8 @@ python make.py <โฟลเดอร์คลิป> preview          ภาพ
 python make.py <โฟลเดอร์คลิป> frame 3.2        ภาพเดียวที่วินาที 3.2 (_work/frame.png)
 python make.py <โฟลเดอร์คลิป> video            วิดีโอ MP4 ในโฟลเดอร์ วิดีโอ
 python make.py <โฟลเดอร์คลิป> looks            ภาพตัวอย่างทุกหน้าตา/ฉากหลัง (_work/look-*.png) ให้ผู้ใช้เลือก
-ยังไม่มีเสียงที่ตัดแล้ว (_work/timing.json) = ใช้เวลาประมาณ ดูภาพได้ แต่ยังทำวิดีโอไม่ได้ ยกเว้นใส่ --silent"""
+ยังไม่มีเสียงที่ตัดแล้ว (_work/timing.json) = ใช้เวลาประมาณ ดูภาพได้ แต่ยังทำวิดีโอไม่ได้ ยกเว้นใส่ --silent
+ซับยังมีคำที่ไม่ได้พูดในเสียง = ทำวิดีโอไม่ได้ ยกเว้นใส่ --keep-sub (ผู้ใช้ฟังแล้วยืนยันว่าพูดจริง)"""
 import sys, os, json, glob, subprocess, math, re, base64, time, tempfile, shutil, hashlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,9 +37,9 @@ def get_timing(d, clip):
     p = os.path.join(d, '_work', 'timing.json'); w = os.path.join(d, '_work', 'voice.wav')
     if os.path.exists(p) and os.path.exists(w):
         t = json.load(open(p, encoding='utf-8'))
-        if t['say'] == [[s['say'], s.get('read')] for s in clip['scenes']] and t['key'] == voice_key(d):
+        if t['say'] == [[s['say'], s.get('read')] for s in clip['scenes']] and t['key'] == voice_key(d) and t.get('check') == 2:      # 2 = CHECK ใน voice.py
             return t
-        print('หมายเหตุ: บทพูดหรือไฟล์เสียงเปลี่ยนไปแล้ว ต้องรัน voice.py ใหม่ ตอนนี้ใช้เวลาประมาณแทน')
+        print('หมายเหตุ: บทพูด ไฟล์เสียง หรือตัวตรวจซับเปลี่ยนไปแล้ว ต้องรัน voice.py ใหม่ ตอนนี้ใช้เวลาประมาณแทน')
     return estimate(clip)
 
 
@@ -275,6 +276,9 @@ def main():
         print(f'ความยาว {info["dur"]:.1f} วิ ({"ตามเสียงจริง" if timing["voice"] else "ประมาณ ยังไม่มีเสียง"}) แต่ละฉากมี 2 ภาพ: ระหว่างฉาก, ท้ายฉาก'); print('\n'.join(pages)); sound_plan(clip, info); load_sounds(clip, info); return check(info)
     s.close(); check(info); load_sounds(clip, info)
     if not timing['voice'] and '--silent' not in sys.argv: say_error('ยังไม่มีเสียงที่ตัดแล้ว ให้ใส่ไฟล์ในโฟลเดอร์ "เสียง" แล้วรัน voice.py ก่อน')
+    # ซับต้องตรงเสียง (ผู้ใช้สั่ง 17 ธ.ค.): ยังมีคำในสคริปต์ที่ไม่ได้พูด = ห้ามทำวิดีโอ จนกว่าจะลบออกจาก say หรือผู้ใช้ฟังแล้วยืนยันว่าพูดจริง (--keep-sub)
+    left = [f'  ฉาก {i + 1}: {w.split(" ถ้าไม่ได้พูดจริง")[0]}' for i, sc in enumerate(timing.get('scenes', [])) for w in sc.get('warn', []) if 'ไม่ได้ยินในเสียง' in w] if timing['voice'] else []
+    if left and '--keep-sub' not in sys.argv: say_error('ซับยังมีคำที่ไม่ได้พูดในเสียง ให้ลบคำนั้นออกจาก say แล้วรัน voice.py ใหม่ (ถ้าผู้ใช้ฟังแล้วยืนยันว่าพูดจริง ให้ใส่ --keep-sub):\n' + '\n'.join(left))
     n = max(1, int(info['dur'] * FPS)); k = max(1, min(4, (os.cpu_count() or 4) // 3, n // 45 or 1)); t0 = time.time(); done = [0, 0]
     tmp = tempfile.mkdtemp()
     try:
