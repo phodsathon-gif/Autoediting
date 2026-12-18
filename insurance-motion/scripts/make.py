@@ -180,7 +180,7 @@ def mix_audio(d, clip, info, timing, out):
         k = int(SR * .02); env = np.sqrt(np.convolve(v ** 2, np.ones(k) / k, 'same')) if timing['voice'] else v
         h = env[::480]; talk = np.array([1.0 if h[max(0, i - 25):i + 26].max() > .01 else 0.0 for i in range(len(h))]); talk = np.convolve(talk, np.ones(31) / 31, 'same'); talk = np.interp(np.arange(n), np.arange(len(h)) * 480, talk)
         m *= (.034 - .022 * talk) if timing['voice'] else .06
-    x = (v + m * float(np.clip(clip.get('music_volume', 1), 0, 3)))[:, None] + fx      # คูณความดังไว้แล้วก่อนเข้า tidy
+    x = (v + m * float(np.clip(clip.get('music_volume', 1), 0, 4)))[:, None] + fx      # คูณความดังไว้แล้วก่อนเข้า tidy
     if np.abs(x).max() < 1e-6: x = x + 1e-7
     raw = os.path.join(d, '_work', 'mix.f32'); (x.astype('<f4')).tofile(raw)
     af = 'loudnorm=I=-16:TP=-1.5:LRA=11' if timing['voice'] or mf else 'anull'

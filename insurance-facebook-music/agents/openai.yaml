@@ -1,0 +1,4 @@
+interface:
+  display_name: "เพลงประกอบคลิป Facebook"
+  short_description: "เลือกเพลง ฟังกับเสียงพูด แล้วบันทึกคลิปสำหรับ Facebook"
+  default_prompt: "ใช้ $insurance-facebook-music ช่วยใส่เพลงประกอบคลิปนี้สำหรับโพสต์ Facebook"

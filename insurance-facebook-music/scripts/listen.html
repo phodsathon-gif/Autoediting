@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ปรับเพลง • @@title@@</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#152957;font:16px/1.5 Tahoma,sans-serif}
+main{width:min(928px,94%);margin:3vh auto;display:grid;grid-template-columns:42% 1fr;gap:6%;align-items:center}
+video{width:100%;max-height:90vh;border-radius:22px;display:block;background:#162343;box-shadow:0 16px 50px #132b551f}
+h1{font-size:clamp(23px,3vw,32px);margin:6px 0 0}p{color:#485970;margin:0 0 15px;overflow-wrap:anywhere}header{font-weight:bold;letter-spacing:2px;font-size:12px;color:#254cc4}
+button{font:inherit;border:0;color:inherit;cursor:pointer;background:none}button:disabled{opacity:.65;cursor:progress}
+.track{display:flex;align-items:center;gap:12px;padding:10px 16px;margin:8px 0;width:100%;border:2px solid transparent;border-radius:14px;background:white}
+.track:before{content:'▶';font-size:12px;display:grid;place-items:center;background:#eaf1ff;width:32px;height:32px;border-radius:50%;flex-shrink:0}
+.track[aria-pressed=true]{border-color:#3553cb;color:#223eac;background:#f9fbff}.track[aria-pressed=true]:before{background:#3553cb;color:white}
+.track:hover{border-color:#829bfa}small{font-size:13px;color:#50617b;margin-left:auto}#save{width:100%;border-radius:14px;padding:14px;background:#2647b9;color:white;font-weight:bold;margin:16px 0 6px}
+#save:hover{background:#1a3592}#status{font-size:14px;color:#465773;min-height:22px}b{overflow-wrap:anywhere}
+.panel{padding:16px 20px 12px;border-radius:16px;background:white;margin-top:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#reset{color:#2448b3;font-size:14px;text-decoration:underline;text-underline-offset:4px;padding:5px 0}
+output{font-size:22px;color:#2647b9;font-weight:bold;font-variant-numeric:tabular-nums}
+input{width:100%;margin:4px 0;height:30px;accent-color:#284cc2;cursor:pointer}
+.scale{gap:0;font-size:13px;color:#56647b}.bottom{border-top:1px solid #e2e8ef;padding-top:8px;margin-top:10px;font-size:13px;color:#455671}
+@media(max-width:690px){main{display:block;margin:12px auto}video{max-height:37vh;width:auto;max-width:100%;margin:0 auto 14px}.track{padding:7px 12px}.panel{margin-top:10px}header{display:none}}
+</style>
+<main>
+<video controls controlslist="nodownload" playsinline preload="metadata" src="@@original@@"></video>
+<section><header>FACEBOOK / MUSIC</header><h1>ลองเพลงกับคลิปของคุณ</h1>
+<p>@@title@@</p>
+@@buttons@@
+<button class="track" id="dry" data-style=""><b>เสียงต้นฉบับ</b><small>เทียบเสียง</small></button>
+<div class="panel">
+<div class="row"><label for="level"><b>ความดังเพลงพื้นหลัง</b></label><output id="percent" for="level">@@level@@%</output></div>
+<input id="level" type="range" min="0" max="400" step="1" value="@@level@@">
+<div class="row scale"><span>ปิดเพลง</span><span>100%</span><span>200%</span><span>300%</span><span>400%</span></div>
+<div class="row bottom"><span>เสียงพูดคงเดิม</span><button id="reset">กลับไปที่ 100%</button></div>
+</div>
+<button id="save">บันทึกวิดีโอ MP4</button>
+<div id="status" role="status">กดเล่นแล้วเลื่อนเพื่อฟังความดังที่ต้องการ</div>
+</section></main>
+<script>
+const hasAudio=@@audio@@;
+@@script@@
+</script></html>
