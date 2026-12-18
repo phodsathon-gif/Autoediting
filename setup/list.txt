@@ -22,11 +22,11 @@
 17730 insurance-motion/references/scenes.md
 23834 insurance-motion/scripts/make.py
 4245 insurance-motion/scripts/start.py
-6848 insurance-pictures/SKILL.md
+6867 insurance-pictures/SKILL.md
 16647 insurance-shared/avatar.md
 5234 insurance-shared/memory.md
 5136 insurance-shared/mix.md
-13847 insurance-shared/pictures.md
+13948 insurance-shared/pictures.md
 10424 insurance-shared/script-review.md
 9073 insurance-shared/script-thai.md
 10568 insurance-shared/sounds.md
@@ -51,7 +51,7 @@
 4152 insurance-shared/scripts/memory.py
 489 insurance-shared/scripts/model.py
 404 insurance-shared/scripts/order.py
-26000 insurance-shared/scripts/pictures.py
+25932 insurance-shared/scripts/pictures.py
 91 insurance-shared/scripts/requirements.txt
 2078 insurance-shared/scripts/show.py
 37465 insurance-shared/scripts/sounds.py
@@ -166,7 +166,7 @@
 61644 insurance-shared/sounds/xylo-updown.flac
 306640 insurance-shared/sounds/yay.flac
 17243 insurance-shared/sounds/เพิ่ม.json
-27005 insurance-start/SKILL.md
+27108 insurance-start/SKILL.md
 21841 insurance-talk/SKILL.md
 11645 insurance-talk/references/clip.md
 3800 insurance-talk/scripts/start.py

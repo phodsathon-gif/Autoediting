@@ -107,14 +107,14 @@ def page(d):
           "all=[...new Set([...f.querySelectorAll('input')].map(i=>i.name))];"
           "function txt(){return all.map(n=>{const c=f.querySelector('input[name=\"'+n+'\"]:checked'),s=n.slice(1);return c?'ฉาก '+s+' '+(c.value==='new'?'หาภาพใหม่':'เอาภาพ '+c.value):''}).filter(Boolean).join(', ')}"
           "function draw(){const left=all.filter(n=>!f.querySelector('input[name=\"'+n+'\"]:checked')).map(n=>n.slice(1));btn.disabled=!all.length||!!left.length;"
-          "btn.textContent=file?'คัดลอกคำตอบ':'ส่งคำตอบให้ Claude';hint.textContent=!all.length?'ยังไม่มีภาพให้เลือก':left.length?'กดเลือกให้ครบทุกฉาก (เหลือ ฉาก '+left.join(', ')+')':file?'ครบแล้ว กดปุ่มสีส้ม แล้วไปวางในแชท Claude (Ctrl+V แล้ว Enter)':'ครบแล้ว กดปุ่มสีส้ม Claude จะทำต่อให้เอง'}"
+          "btn.textContent=file?'คัดลอกคำตอบ':'ส่งคำตอบ';hint.textContent=!all.length?'ยังไม่มีภาพให้เลือก':left.length?'กดเลือกให้ครบทุกฉาก (เหลือ ฉาก '+left.join(', ')+')':file?'ครบแล้ว กดปุ่มสีส้ม แล้วไปวางในแชท (Ctrl+V แล้ว Enter)':'ครบแล้ว กดปุ่มสีส้ม ระบบจะทำต่อให้เอง'}"
           "f.addEventListener('change',draw);"
           "function old(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}"
           "f.addEventListener('submit',async e=>{if(!file)return;e.preventDefault();const t='เลือกภาพแล้ว: '+txt();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(x){ok=old(t)}"
-          "if(ok){btn.textContent='คัดลอกแล้ว ✓';hint.textContent='ไปที่แชท Claude กด Ctrl+V แล้ว Enter ได้เลย'}else{hint.textContent='คัดลอกเองไม่ได้ พิมพ์ในแชท Claude: '+t}});draw();")
+          "if(ok){btn.textContent='คัดลอกแล้ว ✓';hint.textContent='ไปที่แชท กด Ctrl+V แล้ว Enter ได้เลย'}else{hint.textContent='คัดลอกเองไม่ได้ พิมพ์ในแชท: '+t}});draw();")
     p = os.path.join(d, 'เลือกภาพ.html')
     open(p, 'w', encoding='utf-8').write(f'<!doctype html><meta charset="utf-8"><title>เลือกภาพ</title><style>{css}</style><header><h1>เลือกภาพประกอบ</h1><p>กดภาพที่ชอบ ฉากละ 1 ภาพ (กดซ้ำเปลี่ยนได้) · ไม่ชอบสักภาพ กดช่อง "ให้หาใหม่" · ครบแล้วกดปุ่มสีส้มข้างล่าง</p></header>'
-                                        f'<form method="post" action="/answer">{rows}<div id="bar"><span id="hint">เลือกให้ครบทุกฉาก แล้วกดปุ่มสีส้ม</span><button id="send" type="submit">ส่งคำตอบให้ Claude</button></div></form><script>{js}</script>')
+                                        f'<form method="post" action="/answer">{rows}<div id="bar"><span id="hint">เลือกให้ครบทุกฉาก แล้วกดปุ่มสีส้ม</span><button id="send" type="submit">ส่งคำตอบ</button></div></form><script>{js}</script>')
     return p
 
 
@@ -135,7 +135,7 @@ def ask(d, minutes='55'):
         def reply(self, b, code=200):
             self.send_response(code); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
         def do_GET(self):
-            if got: return self.reply(done_page('ส่งคำตอบไปแล้วครับ ✓<br><br>กลับไปที่แชท Claude ได้เลย'))
+            if got: return self.reply(done_page('ส่งคำตอบไปแล้วครับ ✓<br><br>กลับไปที่แชทได้เลย'))
             self.reply(body) if urllib.parse.urlparse(self.path).path in ('/', '/index.html') else self.reply(b'', 404)
         def do_POST(self):
             if urllib.parse.urlparse(self.path).path != '/answer': return self.reply(b'', 404)
@@ -148,7 +148,7 @@ def ask(d, minutes='55'):
             if miss: return self.reply(done_page(f'ยังเลือกไม่ครบ (ฉาก {", ".join(miss)})<br><br><a href="/">กลับไปเลือกต่อ</a>'))
             with lock:
                 if not got: got.update(ch); ready.set()
-            self.reply(done_page('ส่งคำตอบให้ Claude แล้วครับ ✓<br><br>กลับไปที่แชทได้เลย Claude กำลังทำต่อให้'))
+            self.reply(done_page('ส่งคำตอบแล้วครับ ✓<br><br>กลับไปที่แชทได้เลย ระบบกำลังทำต่อให้'))
 
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); srv.daemon_threads = True; url = f'http://127.0.0.1:{srv.server_port}/'
     print(f'ปุ่มสำหรับแชท (ใส่ข้อความนี้ในคำตอบทุกครั้ง): [👉 กดตรงนี้เพื่อเปิดหน้าเลือกภาพ]({url})', flush=True)
