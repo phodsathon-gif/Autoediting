@@ -16,8 +16,10 @@ function row(g, items, K, o = {}) {
     if (!s.art) problem(`${NOW}: ภาพอันที่ ${i + 1} ต้องมี "art"`); const lab = isText(s.label), x = xs[i], t0 = K.T(s.at ?? i), room = lab ? 285 : 375;
     const a = artAt(g, s.art ?? 'policy', 0, 0, { h: TALL.includes(s.art) ? room : Math.min(room, 330), maxW: w - 20, flip: !!s.flip });
     const l = lab && pill(g, x, GY - a.h - 48, String(s.label), { size: 50, maxW: w, fill: '#fff' }), m = s.mark && mark(g, s.mark), tm = s.markAt != null ? K.T(s.markAt) : t0 + .3; if (l && l.w > w + 2) problem(`${NOW}: ป้าย "${s.label}" ยาวไป`);
-    K.sfx('pop', t0, 1); if (m) K.sfx({ good: 'ding', bad: 'wrong', warn: 'alert', ask: 'pingpong' }[s.mark], tm, 3);
+    if (!s.still) K.sfx('pop', t0, 1); if (m) K.sfx({ good: 'ding', bad: 'wrong', warn: 'alert', ask: 'pingpong' }[s.mark], tm, 3);
     const mx = Math.min(1010, x + a.w / 2 + (n < 3 ? 20 : -14)), my = GY - a.h * (a.h > 260 ? .72 : .9);
+    // still = ของชิ้นเดิมจากช่วงก่อน (อยู่กลางจอ) เลื่อนไปที่ใหม่ ไม่หายแล้วเด้งซ้ำ
+    if (s.still) { const h0 = Math.min(TALL.includes(s.art) ? room : Math.min(room, 330), 600 * a.h / a.w), z = h0 / a.h; return (t) => { const q = eio(prog(t, t0, .4)), u = lerp(z, 1, q), X = lerp(540, x, q); put(a.g, X, GY, u); a.tick(t, 0); l && put(l, X, GY - a.h * u - 48); m && put(m, mx, my, back(prog(t, tm, .4)) * (n < 3 ? 1.2 : .95), 0, prog(t, tm, .1)); }; }
     return (t) => { pop(a.g, x, GY, t, t0); a.tick(t, 0); l && l.pop(t, t0 + .12); m && put(m, mx, my, back(prog(t, tm, .4)) * (n < 3 ? 1.2 : .95), 0, prog(t, tm, .1)); };
   });
   const L = o.arrow ? items.slice(1).map((s, i) => { const q = G(g), a = xs[i] + w / 2 - 20, b = xs[i + 1] - w / 2 + 20, len = Math.max(60, b - a), x0 = (xs[i] + xs[i + 1]) / 2 - len / 2; line(q, `M0 0 H${len - 14}`, C.hot, 14); line(q, `M${len - 36} -24 L${len - 8} 0 L${len - 36} 24`, C.hot, 14); const t0 = K.T(s.at ?? i + 1) - .12; return (t) => put(q, x0, GY - 150, 1, 0, prog(t, t0, .15)); }) : [];
@@ -83,11 +85,11 @@ const PICS = {
     const s = Math.max(W / im.w, 800 / im.h), c = G(g), w = im.w * s, h = im.h * s; el('image', { href: im.url, x: -w / 2, y: -h / 2, width: w, height: h }, c); return (t) => put(c, 540, 400, 1 + .02 * Math.max(0, t - K.T(0)));
   },
   // ภาพที่ Claude วาดเอง viewBox 960×400 · <g data-at="1" data-in="pop|left|right|up|fade">
-  custom(g, S, K) {
+  custom(g, S, K, [X0, Y0, BW, BH] = [60, 200, 960, 400]) {
     const src = SVGS[S.svg]; if (!src) { problem(`${NOW}: ไม่พบไฟล์ ภาพ/${S.svg}`); return () => {}; } const d = new DOMParser().parseFromString(src, 'image/svg+xml').documentElement; if (d.nodeName !== 'svg') { problem(`${NOW}: ไฟล์ ${S.svg} ไม่ใช่ SVG ที่ใช้ได้`); return () => {}; }
-    d.querySelectorAll('script,foreignObject').forEach((e) => e.remove()); const vb = (d.getAttribute('viewBox') ?? '0 0 960 400').split(/[\s,]+/).map(Number), s = Math.min(960 / vb[2], 400 / vb[3]); if (!(s > 0)) { problem(`${NOW}: viewBox ของ ${S.svg} ผิด`); return () => {}; }
-    const r = G(g, { transform: `translate(${540 - (vb[2] * s) / 2} ${600 - vb[3] * s}) scale(${s}) translate(${-vb[0]} ${-vb[1]})` }); [...d.childNodes].forEach((x) => r.appendChild(document.importNode(x, true)));
-    const it = [...r.querySelectorAll('[data-at]')].map((e) => { const k = +e.dataset.at; if (!Number.isInteger(k) || k < 0 || k >= K.n) problem(`${NOW}: data-at="${e.dataset.at}" ใน ${S.svg} ต้องเป็นเลขวลี 0 ถึง ${K.n - 1}`); const t0 = K.T(k), bb = e.getBBox(); K.sfx('pop', t0, 1); return { e, t0, m: e.dataset.in ?? 'pop', base: e.getAttribute('transform') ?? '', cx: bb.x + bb.width / 2, cy: bb.y + bb.height / 2 }; });
+    d.querySelectorAll('script,foreignObject').forEach((e) => e.remove()); const vb = (d.getAttribute('viewBox') ?? '0 0 960 400').split(/[\s,]+/).map(Number), s = Math.min(BW / vb[2], BH / vb[3]); if (!(s > 0)) { problem(`${NOW}: viewBox ของ ${S.svg} ผิด`); return () => {}; }
+    const r = G(g, { transform: `translate(${X0 + BW / 2 - (vb[2] * s) / 2} ${Y0 + BH - vb[3] * s}) scale(${s}) translate(${-vb[0]} ${-vb[1]})` }); [...d.childNodes].forEach((x) => r.appendChild(document.importNode(x, true)));
+    const it = [...r.querySelectorAll('[data-at]')].map((e) => { const k = +e.dataset.at; if (!Number.isInteger(k) || k < 0 || k >= K.n) problem(`${NOW}: data-at="${e.dataset.at}" ใน ${S.svg} ต้องเป็นเลขวลี 0 ถึง ${K.n - 1}`); const t0 = K.T(k) + (+e.dataset.delay || 0), bb = e.getBBox(); K.sfx(e.dataset.sound ?? 'pop', t0, e.dataset.sound ? 8 : 1); return { e, t0, m: e.dataset.in ?? 'pop', base: e.getAttribute('transform') ?? '', cx: bb.x + bb.width / 2, cy: bb.y + bb.height / 2 }; });
     return (t) => it.forEach(({ e, t0, m, base, cx, cy }) => { const q = 260 * (1 - eo(prog(t, t0, .5))); show(e, prog(t, t0, .12)); e.setAttribute('transform', `${base} ${m === 'left' ? `translate(${-q} 0)` : m === 'right' ? `translate(${q} 0)` : m === 'up' ? `translate(0 ${q})` : m === 'fade' ? '' : `translate(${cx} ${cy}) scale(${Math.max(.001, n2(back(prog(t, t0, .42))))}) translate(${-cx} ${-cy})`}`); });
   },
 };

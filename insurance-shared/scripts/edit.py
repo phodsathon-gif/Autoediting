@@ -40,20 +40,35 @@ def check_clip(c):
     if c.get('light', 'auto') not in ('auto', 'more', 'none'): say_error('"light" ใช้ได้: auto, more, none')
     if not isinstance(c.get('title'), str) or not c['title'].strip(): say_error('clip.json ต้องมี "title" เป็นข้อความ')
     if c.get('hook') not in (None, True, False): say_error('"hook" ต้องเป็น true หรือ false ไม่ใส่เครื่องหมายคำพูด')
-    known(c, 'title face scenes end hook light sfx_volume license_no', 'clip.json'); e = c.get('end') or {}; known(e, 'text action name contact', '"end"')
+    known(c, 'title face scenes end hook light sfx_volume license_no skip', 'clip.json'); e = c.get('end') or {}; known(e, 'text action name contact', '"end"')
     if isinstance(e.get('contact'), str): e['contact'] = [e['contact']]
     if any(not isinstance(v, str) for k, v in e.items() if k != 'contact' and v is not None) or not all(isinstance(x, str) for x in (e.get('contact') or [])): say_error('ข้อความใน "end" ต้องอยู่ในเครื่องหมายคำพูด และ "contact" เป็นรายการข้อความ')
+    sk = c.get('skip')
+    if sk is not None and not (isinstance(sk, list) and all(isinstance(x, list) and len(x) == 2 and all(is_num(v, 0, 1e5) for v in x) and x[0] < x[1] for x in sk)): say_error('"skip" ต้องเป็นรายการ [[เริ่ม, จบ]] เป็นวินาทีในคลิปดิบ')
     for i, s in enumerate(c['scenes']):
         for k in ('note', 'button'):
             if s.get(k) is not None and not isinstance(s[k], str): say_error(f'ช่วง {i + 1} ช่อง "{k}" ต้องเป็นข้อความ')
         for k in ('noteAt', 'buttonAt'):
             if s.get(k) is not None and not (isinstance(s[k], int) and 0 <= s[k] < len(phrases(s))): say_error(f'ช่วง {i + 1} ช่อง "{k}" ต้องเป็นเลขวลี 0 ถึง {len(phrases(s)) - 1}')
-        known(s, 'say read note noteAt button buttonAt big sound pic avatar', f'ช่วง {i + 1}'); p = s.get('pic')
+        known(s, 'say read note noteAt button buttonAt big sound pic avatar tight look_away speed trans full', f'ช่วง {i + 1}')
+        if s.get('trans') is not None and (not isinstance(s['trans'], str) or s['trans'] not in TRANS or not i): say_error(f'ช่วง {i + 1} "trans" ใช้ได้: {", ".join(TRANS)} (ช่วงแรกใส่ไม่ได้)')
+        if s.get('full') is not None:
+            if not isinstance(s['full'], dict): say_error(f'ช่วง {i + 1} "full" ต้องเป็น {{ "svg": ชื่อไฟล์, "at": เลขวลี }}')
+            known(s['full'], 'svg at', f'ช่วง {i + 1} "full"')
+            if s.get('pic') or s.get('note') or s.get('button') or s.get('avatar'): say_error(f'ช่วง {i + 1} "full" ใส่พร้อม pic note button avatar ไม่ได้')
+            if not isinstance(s['full'].get('at', 0), int) or not 0 <= s['full'].get('at', 0) < len(phrases(s)): say_error(f'ช่วง {i + 1} "full" ช่อง "at" ต้องเป็นเลขวลี')
+        if s.get('speed') is not None and not is_num(s['speed'], 1, 1.25): say_error(f'ช่วง {i + 1} "speed" ต้องเป็นเลข 1 ถึง 1.25')
+        if s.get('tight') not in (None, True, False): say_error(f'ช่วง {i + 1} "tight" ต้องเป็น true หรือ false')
+        if s.get('look_away') and i == len(c['scenes']) - 1: say_error(f'ช่วง {i + 1} เป็นช่วงสุดท้าย ใส่ "look_away" ไม่ได้ เพราะไม่มีภาพช่วงถัดไปให้สลับ')
+        if s.get('look_away') not in (None, False) and not is_num(s['look_away'], .05, .6): say_error(f'ช่วง {i + 1} "look_away" ต้องเป็นวินาที 0.05 ถึง 0.6')
+        p = s.get('pic')
         if isinstance(p, dict) and p.get('type') in PIC:
             known(p, 'type ' + PIC[p['type']], f'ช่วง {i + 1} "pic"')
             for k, f in (('items', ITEM), ('then', ITEM), ('groups', 'label bars')):
                 for x in p[k] if isinstance(p.get(k), list) else []:
-                    if isinstance(x, dict): known(x, f, f'ช่วง {i + 1} "{k}"')
+                    if isinstance(x, dict):
+                        known(x, f, f'ช่วง {i + 1} "{k}"')
+                        if x.get('still') not in (None, True, False) or (x.get('still') and (p['type'], k) != ('show', 'items')): say_error(f'ช่วง {i + 1} "still" ต้องเป็น true หรือ false และใช้ได้เฉพาะ items ของภาพแบบ show')
             for g in p['groups'] if isinstance(p.get('groups'), list) else []:
                 for b in g['bars'] if isinstance(g, dict) and isinstance(g.get('bars'), list) else []:
                     if isinstance(b, dict): known(b, 'value at', f'ช่วง {i + 1} "bars"')
@@ -61,7 +76,8 @@ def check_clip(c):
                 if isinstance(p.get(k), dict): known(p[k], 'label value', f'ช่วง {i + 1} "{k}"')
 
 
-ITEM = 'art label mark at markAt flip text value'
+TRANS = {'cut': 'ตัดชน', 'whip': 'กล้องปาดเร็ว', 'zoom': 'พุ่งเข้า', 'flash': 'แสงวาบ', 'wipe': 'แถบสี FairDee ปาดเต็มจอ'}
+ITEM = 'art label mark at markAt flip text value still'
 PIC = {'show': 'items arrow art label mark at markAt', 'crash': 'hit at then', 'number': 'prefix value unit at tone', 'bars': 'series groups', 'list': 'items', 'split': 'total left right at', 'photo': 'image fit', 'custom': 'svg'}
 
 
@@ -151,10 +167,19 @@ def load(d):
     return clip, cut, a, data
 
 
+def shot_voice(a, s):
+    """เสียงพูดของช็อตเดียว ยาวเท่าภาพ · มี speed (ผู้ใช้สั่งเร่ง) = เร็วขึ้นแต่โทนเสียงเท่าเดิม นอกนั้นเสียงดิบตรง ๆ"""
+    U = SR // FPS; n = s['n'] * U
+    if s.get('speed', 1) == 1: return a[s['a'] * U:s['a'] * U + n]
+    x = np.asarray(a[s['a'] * U:(s['a'] + s['raw']) * U]); r = subprocess.run([FF, '-nostdin', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', f"atempo={len(x) / n:.6f}", '-f', 'f32le', '-'], input=x.astype('<f4').tobytes(), capture_output=True)
+    if r.returncode: say_error('เร่งเสียงไม่สำเร็จ: ' + r.stderr.decode('utf-8', 'replace')[-300:])
+    y = np.frombuffer(r.stdout, '<f4').astype(np.float64)[:n]; return np.pad(y, (0, n - len(y)))
+
+
 def voice_line(cut, a):
     """เสียงพูดเรียงตามคลิปใหม่ (ให้ปากตัวการ์ตูนขยับตาม) · แบบเดียวกับ mix_audio แต่ไม่จางรอยต่อ"""
     U = SR // FPS; sh = cut['shots']; n = max([round(s['t'] * FPS) * U + s['n'] * U for s in sh] or [0]); v = np.zeros(n)
-    for s in sh: y = a[s['a'] * U:(s['a'] + s['n']) * U]; k = round(s['t'] * FPS) * U; v[k:k + len(y)] = y[:n - k]
+    for s in sh: y = shot_voice(a, s); k = round(s['t'] * FPS) * U; v[k:k + len(y)] = y[:n - k]
     return v
 
 
@@ -169,9 +194,9 @@ def plan(d):
         for i, (c, x, q) in enumerate(zip(clip['scenes'], cut['scenes'], S)):
             ph = x['phrases'] + [q['b']]; im = ''
             for j, t in enumerate((ph[0] + (ph[1] - ph[0]) * .75, q['b'] - .28) if len(ph) > 2 else (q['b'] - .28,)):
-                f = os.path.join(tmp, f'{i}_{j}.jpg'); open(f, 'wb').write(s.shot(max(q['a'] + .05, t))); im += f'<img src="{Path(f).as_uri()}">'
-            say = re.sub(r'\*([^*]+)\*', r'<mark>\1</mark>', html.escape(' '.join(phrases(c)).replace('\n', ' '))); ks = list(dict.fromkeys(SND(z['kind']) for z in info['sfx'] if q['a'] - .1 <= z['t'] < q['b'] - .1))
-            pic = KIND.get((c.get('pic') or {}).get('type'), '') if c.get('pic') else 'คุณพูดเต็มจอ'; av = avatar.describe((data.get('avatar') or {}).get('scenes', [None] * (i + 1))[i]); ex = (f'<p>ตัวการ์ตูน <b>{html.escape(av)}</b></p>' if av else '') + ''.join(f'<p>{n} <b>{html.escape(c[k])}</b></p>' for k, n in (('note', 'ข้อความเล็ก'), ('button', 'ปุ่ม')) if c.get(k))
+                f = os.path.join(tmp, f'{i}_{j}.jpg'); open(f, 'wb').write(s.shot(max(q['a'] + (.4 if c.get('trans') and q['b'] - q['a'] > .8 else .05), t))); im += f'<img src="{Path(f).as_uri()}">'
+            say = re.sub(r'\*([^*]+)\*', r'<mark>\1</mark>', html.escape(' '.join(phrases(c)).replace('\n', ' '))); ks = list(dict.fromkeys(SND(z['kind']) for z in info['sfx'] if (z['at'] == i if z.get('at') is not None else q['a'] - .1 <= z['t'] < q['b'] - .1)))
+            pic = KIND.get((c.get('pic') or {}).get('type'), '') if c.get('pic') else 'คุณพูด แล้วเป็นภาพวาดเต็มจอ' if c.get('full') else 'คุณพูดเต็มจอ'; av = avatar.describe((data.get('avatar') or {}).get('scenes', [None] * (i + 1))[i]); ex = (f'<p>เปลี่ยนภาพเข้า <b>{TRANS[c["trans"]]}</b></p>' if c.get('trans') else '') + (f'<p>ตัวการ์ตูน <b>{html.escape(av)}</b></p>' if av else '') + ''.join(f'<p>{n} <b>{html.escape(c[k])}</b></p>' for k, n in (('note', 'ข้อความเล็ก'), ('button', 'ปุ่ม')) if c.get(k))
             rows += f'<section><div class="im">{im}</div><div><h2>{i + 1}</h2><small>วินาทีที่ {q["a"]:.1f} ถึง {q["b"]:.1f}</small><p class="say">{say}</p><p>บนจอ <b>{pic}</b></p>{ex}<p>เสียงประกอบ <b>{" · ".join(ks) or "ไม่มี"}</b></p></div></section>'
             print(f'ช่วง {i + 1} [{q["a"]:.1f}–{q["b"]:.1f}] คลิปดิบ {x["from"][0]}–{x["from"][1]} ตรง {x["match"] * 100:.0f}%\n  สคริปต์: {" | ".join(phrases(c))}\n  ได้ยิน:   {x["heard"]}')
             if av: print(f'  ตัวการ์ตูน: {av}')
@@ -218,8 +243,10 @@ short, tidy = sounds.short, sounds.tidy
 def mix_audio(clip, cut, a, info, frames, out):
     # เสียงพูดจากคลิปดิบตรง ๆ ไม่ผ่านตัวกรองใด ๆ · จางสั้น ๆ เฉพาะตรงรอยตัดกันเสียงแก๊ก
     U = SR // FPS; n = frames * U; v = np.zeros(n); f = int(.008 * SR); sh = cut['shots']
-    for s in sh:
-        y = a[s['a'] * U:(s['a'] + s['n']) * U].astype(np.float64).copy(); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); k = round(s['t'] * FPS) * U; y = y[:n - k]; v[k:k + len(y)] = y
+    end = lambda s: s['a'] + s.get('raw', s['n']); g = int(.0015 * SR)      # ภาพดิบต่อกันพอดี (แค่ความเร็วเปลี่ยน) จางแค่ 1.5 ms เสียงไม่วูบ
+    for j, s in enumerate(sh):
+        f0 = g if j and end(sh[j - 1]) == s['a'] else f; f1 = g if j + 1 < len(sh) and end(s) == sh[j + 1]['a'] else f
+        y = shot_voice(a, s).astype(np.float64).copy(); y[:f0] *= np.linspace(0, 1, f0); y[-f1:] *= np.linspace(1, 0, f1); k = round(s['t'] * FPS) * U; y = y[:n - k]; v[k:k + len(y)] = y
     body = round(cut['body'] * FPS) * U; hp = v[:body].copy()
     F = np.fft.rfft(hp); F *= 1 / np.sqrt(1 + (150 / np.maximum(np.fft.rfftfreq(len(hp), 1 / SR), 1)) ** 4); ref = short(np.fft.irfft(F, len(hp)), 80); fx = np.zeros((n, 2))
     vol = clip.get('sfx_volume', 1)

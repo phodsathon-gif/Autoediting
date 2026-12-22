@@ -9,6 +9,7 @@ from order import natural
 FPS = 30; SR = 48000
 VIDEO = ('.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.3gp', '.mts')
 PAD_A, PAD_B = .07, .11      # เผื่อหัว/ท้ายคำ (เสียง ส ต้นคำ และ ง น ม ท้ายคำ เบากว่าที่วัดได้)
+TIGHT = (.15, .03, .05)       # ช่วงที่สั่ง "tight": ตัดช่วงหยุดตั้งแต่ .15 วิ เผื่อหัว/ท้ายคำน้อยลง (ไม่เร่งเสียงพูด)
 JOIN = .34                   # เว้นสั้นกว่านี้ = ไม่ตัด ปล่อยต่อเนื่อง
 MAX_MIN = 10
 NOISY = 22                   # ช่วงพูดดังกว่าเสียงรอบข้างไม่ถึงนี้ (dB) = เสียงรบกวนมาก
@@ -124,10 +125,15 @@ def sentences(words, db, thr):
 
 def cut(clip, words, a):
     """→ {scenes:[{start,end,phrases,...}], shots:[{t,a,b}], body, dropped}  เวลา start/end/t = คลิปใหม่, a/b = คลิปดิบ"""
+    skip = clip.get('skip') or []      # ช่วงในคลิปดิบที่ห้ามใช้ เช่น คำที่พูดค้างแล้วเริ่มใหม่ ตัวฟังมักรวมเป็นคำเดียว
+    said = words
+    for x, y in skip: words = [(w, y if x <= p < y < q else p, x if p < x < q <= y else q) for w, p, q in words if not (x <= p and q <= y)]
     P = [phrases(s) for s in clip['scenes']]; S = [norm(voice.s_raw(s, p)) for s, p in zip(clip['scenes'], P)]
     T, t0, t1 = voice.stream(words); got = voice.pick(S, T) if T else [None] * len(S); miss = [i for i, g in enumerate(got) if g is None]
     if miss: say_error('หาช่วงที่พูดประโยคนี้ในคลิปไม่เจอ ให้แก้ say ให้ตรงกับที่พูดจริง ใส่ read ตามที่ได้ยิน หรือเรียงฉากตามลำดับที่พูด:\n' + '\n'.join(f'  ช่วง {i + 1}: {"".join(P[i])}' for i in miss))
-    db, thr = loudness(a, SR); q8, q95 = np.percentile(db, [8, 95]); noisy = q95 - q8 < NOISY; sil = voice.silences(db, thr, .12); dur = len(a) / SR; spans, ends, joint = [], [], []
+    db, thr = loudness(a, SR); q8, q95 = np.percentile(db, [8, 95]); noisy = q95 - q8 < NOISY
+    for x, y in skip: db[int(x / voice.HOP):int(y / voice.HOP)] = -120
+    sil = voice.silences(db, thr, .12); dur = len(a) / SR; spans, ends, joint = [], [], []
     # ต้น/ท้ายประโยคฟังเพี้ยนจนเทียบไม่ติด (เช่น พ.ร.บ. → "เพราะละบอร์") ให้รวมคำที่พูดติดกันไปถึงช่วงเงียบ ไม่งั้นคำแรกหรือคำท้ายหาย
     gap = lambda j: any(v - u >= JOIN and t0[j] - .1 <= (u + v) / 2 <= t1[j + 1] + .1 for u, v in sil)
     part = []
@@ -148,24 +154,37 @@ def cut(clip, words, a):
     # เผื่อหัวท้ายคำ · ประโยคที่พูดต่อกันเกือบไม่เว้น = ปล่อยต่อเนื่อง ไม่ตัด
     keep = []; J = lambda i: 0 < i < len(joint) and joint[i]      # ช่วง i พูดต่อจากช่วงก่อนทันที
     for i, (s, e) in enumerate(spans):
-        prev = spans[i - 1][1] if i else 0; nx = spans[i + 1][0] if i + 1 < len(spans) else dur; hard = 0 < i and not J(i) and not any(v > s - .05 and u < s + .05 for u, v in sil); cur = keep[-1][-1][1] if J(i) and s - prev < JOIN else max(0, s - (0 if hard else min(PAD_A, (s - prev) / 2))); k = []
+        prev = spans[i - 1][1] if i else 0; nx = spans[i + 1][0] if i + 1 < len(spans) else dur; hard = 0 < i and not J(i) and not any(v > s - .05 and u < s + .05 for u, v in sil); (jn, pa, pb) = TIGHT if clip['scenes'][i].get('tight') else (JOIN, PAD_A, PAD_B); cur = keep[-1][-1][1] if J(i) and s - prev < JOIN else max(0, s - (0 if hard else min(pa, (s - prev) / 2))); k = []
         mids = [(t0[j] + t1[j]) / 2 for j in range(got[i][0], got[i][1])] if noisy else []      # ห้องมีเสียงรบกวน: พยางค์เบาดูเหมือนเงียบ ไม่ตัดตรงที่ได้ยินคำ
         for u, v in sil:
             if any(u < m < v for m in mids): continue
-            if u > s + .05 and v < e - .05 and v - u > JOIN: k.append([cur, u + PAD_B]); cur = v - PAD_A
-        k.append([cur, (e + nx) / 2 if nx - e < JOIN and J(i + 1) else min(dur, e + (min(PAD_B, (nx - e) / 2) if ends[i] or got[i][1] >= len(T) else 0))]); keep.append(k)
-    q = lambda t: round(t * FPS); shots, pos, scenes = [], 0, []
+            if u > s + .05 and v < e - .05 and v - u > jn: k.append([cur, u + pb]); cur = v - pa
+        k.append([cur, (e + nx) / 2 if nx - e < JOIN and J(i + 1) else min(dur, e + (min(pb, (nx - e) / 2) if ends[i] or got[i][1] >= len(T) else 0))]); keep.append(k)
+    for x, y in skip:      # ท่อนที่สั่งทิ้งต้องหายครบ แม้สั้นหรืออยู่กลางประโยคที่พูดติดกัน
+        keep = [[p for u, v in k for p in ([[u, v]] if v <= x or u >= y else [[u, x], [y, v]]) if p[1] - p[0] > (0 if p == [u, v] else .05)] for k in keep]
+    gone = [str(i + 1) for i, k in enumerate(keep) if not k]
+    if gone: say_error(f'"skip" ตัดช่วง {", ".join(gone)} ทิ้งทั้งช่วง ให้แก้เวลาใน "skip"')
+    q = lambda t: round(t * FPS); shots, pos, scenes, soft, lead = [], 0, [], set(), {}
     for i, k in enumerate(keep):
-        mp = []; st = pos
+        mp = []; st = pos; n0 = len(shots); sp = clip['scenes'][i].get('speed') or 1      # speed: ผู้ใช้สั่งเร่งเฉพาะช่วง ภาพกับเสียงเร็วขึ้นเท่ากัน
         for u, v in k:
             u, v = q(u), q(v)
             if v <= u: continue
-            if shots and u <= shots[-1][2] + 1: u = shots[-1][2]; shots[-1][2] = v
-            else: shots.append([pos, u, v])
-            mp.append((u / FPS, v / FPS, pos / FPS)); pos += v - u
+            if shots and u <= shots[-1][2] + 1 and shots[-1][3] == sp: u = shots[-1][2]; shots[-1][2] = v
+            else:
+                if clip['scenes'][i].get('tight') and mp and u - shots[-1][2] < .34 * FPS: soft.add(len(shots))      # ตัดช่วงหยุดสั้น ๆ กลางประโยค: ไม่สลับขนาดภาพ จะได้ไม่กระตุก
+                if shots and u < shots[-1][2]: u = shots[-1][2]
+                if v <= u: continue
+                if shots and u == shots[-1][2]: soft.add(len(shots))      # พูดต่อกันไม่หยุดแต่ความเร็วต่างกัน: ไม่ใช่รอยตัดจริง ห้ามสลับขนาดภาพ
+                shots.append([pos, u, v, sp])
+            mp.append((u / FPS, v / FPS, pos / FPS)); pos = shots[-1][0] + max(1, round((v - shots[-1][1]) / sp))
+        if i and clip['scenes'][i - 1].get('look_away'):
+            ask = clip['scenes'][i - 1]['look_away']; ok = min(ask, (shots[n0][1] - shots[n0 - 1][2]) / FPS / sp, (shots[n0][0] - shots[n0 - 1][0]) / FPS - .2) if len(shots) > n0 and shots[n0][0] == st and shots[n0][1] >= shots[n0 - 1][2] else 0
+            if ok >= .03: lead[n0] = round(ok, 3)
+            if ok < ask - .02: scenes[i - 1]['warn'].append('look_away ใช้ได้แค่ %.2f วิ เพราะช่วงถัดไปพูดชิดกันหรือช่วงนี้สั้น ให้ดูภาพท้ายช่วงว่ายังหันหน้าไหม' % max(0, ok))      # ท้ายช่วงก่อนหันหน้าหนี: เสียงพูดจนจบ แต่ภาพสลับไปช่วงนี้ก่อน
         def new(t):
             for u, v, n in mp:
-                if t <= v: return n + max(0, t - u)
+                if t <= v: return n + max(0, t - u) / sp
             return pos / FPS
         (x, y, sim, p), raw, N = got[i], ' '.join(P[i]), len(S[i]); s, e = spans[i]; ph, c = [new(s)], 0
         for z in P[i][:-1]:
@@ -178,5 +197,5 @@ def cut(clip, words, a):
         if noisy and sum(not inn(j) for j in range(x, y)) > 3: warn.append('อาจมีคำถูกตัดหายเพราะเสียงรบกวน')
         scenes.append({'start': round(st / FPS, 3), 'end': round(pos / FPS, 3), 'phrases': [round(min(o, pos / FPS - .1), 3) for o in ph], 'match': round(sim, 2), 'from': [round(s, 2), round(e, 2)],
                        'heard': voice.raw_heard(words, (s, e)), 'warn': warn})
-    used = [(u - 1, v + 1) for _, u, v in shots]; drop = [w for w in words if not any(u <= (w[1] + w[2]) / 2 * FPS <= v for u, v in used)]
-    return {'scenes': scenes, 'shots': [{'t': t / FPS, 'a': u, 'n': v - u} for t, u, v in shots], 'body': pos / FPS, 'raw': round(dur, 1), 'noisy': bool(noisy), 'dropped': sentences(drop, db, thr) if drop else []}
+    used = [(u - 1, v + 1) for _, u, v, _ in shots]; drop = [w for w in said if not any(u <= (w[1] + w[2]) / 2 * FPS <= v for u, v in used)]
+    return {'scenes': scenes, 'shots': [{'t': t / FPS, 'a': u, 'n': max(1, round((v - u) / z)), **({'speed': z, 'raw': v - u} if z != 1 else {}), **({'soft': True} if j in soft else {}), **({'lead': lead[j]} if j in lead else {})} for j, (t, u, v, z) in enumerate(shots)], 'body': pos / FPS, 'raw': round(dur, 1), 'noisy': bool(noisy), 'dropped': sentences(drop, db, thr) if drop else []}
